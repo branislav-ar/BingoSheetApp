@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { Check, Copy, ExternalLink, Share2 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import {
@@ -12,6 +12,7 @@ import {
 } from '@/components/ui/dialog'
 import { Input } from '@/components/ui/input'
 import { TOUCH_TARGET } from './touch'
+import { ambientFromDataUrl } from './ambient'
 import { buildShareUrl } from './share'
 import type { BingoCard } from './types'
 
@@ -21,18 +22,66 @@ const COPIED_FEEDBACK_MS = 2000
 interface ShareDialogProps {
   card: BingoCard
   filledCount: number
+  /** This device's background, if any. A soft version of it rides in the link. */
+  backgroundImage: string | null
+  backgroundBlur: boolean
 }
 
 /** Turns the card into a link, hands it to the OS share sheet, or copies it. */
-export function ShareDialog({ card, filledCount }: ShareDialogProps) {
+export function ShareDialog({ card, filledCount, backgroundImage, backgroundBlur }: ShareDialogProps) {
   const [open, setOpen] = useState(false)
   const [copied, setCopied] = useState(false)
   const [copyFailed, setCopyFailed] = useState(false)
   const urlRef = useRef<HTMLInputElement>(null)
 
+  // The soft copy of the background that goes in the link, worked out from the
+  // stored image the first time the dialog opens with it.
+  const [ambient, setAmbient] = useState<{
+    image: string
+    blur: boolean
+    text: string | null
+  } | null>(null)
+  const [built, setBuilt] = useState<{ card: BingoCard; ambient: string | null; url: string } | null>(null)
+
+  const ambientReady =
+    backgroundImage === null ||
+    (ambient !== null && ambient.image === backgroundImage && ambient.blur === backgroundBlur)
+
+  useEffect(() => {
+    if (!open || backgroundImage === null) return
+    let cancelled = false
+
+    void ambientFromDataUrl(backgroundImage, backgroundBlur).then((text) => {
+      if (!cancelled) setAmbient({ image: backgroundImage, blur: backgroundBlur, text })
+    })
+
+    return () => {
+      cancelled = true
+    }
+  }, [open, backgroundImage, backgroundBlur])
+
   // Only while the dialog is open: otherwise every keystroke in the grid would
-  // re-encode the whole card for a link nobody is looking at.
-  const url = useMemo(() => (open ? buildShareUrl(card) : ''), [open, card])
+  // re-pack the whole card for a link nobody is looking at. Deferred a tick so
+  // the dialog paints first - packing takes tens of milliseconds, a good deal
+  // more on a phone.
+  const wantedAmbient = backgroundImage === null ? null : (ambient?.text ?? null)
+
+  useEffect(() => {
+    if (!open || !ambientReady) return
+
+    const timer = window.setTimeout(() => {
+      setBuilt({ card, ambient: wantedAmbient, url: buildShareUrl(card, wantedAmbient) })
+    }, 0)
+    return () => window.clearTimeout(timer)
+  }, [open, ambientReady, card, wantedAmbient])
+
+  // Shown only if it was built from exactly what is being asked for now. A link left
+  // over from an earlier card or background must never reach the input or the clipboard,
+  // even for the few frames before the new one is ready.
+  const url =
+    open && ambientReady && built && built.card === card && built.ambient === wantedAmbient
+      ? built.url
+      : ''
   const canShareNatively = typeof navigator !== 'undefined' && typeof navigator.share === 'function'
 
   useEffect(() => {
@@ -104,10 +153,18 @@ export function ShareDialog({ card, filledCount }: ShareDialogProps) {
           ref={urlRef}
           value={url}
           readOnly
+          placeholder="Preparing link…"
           aria-label="Share link"
           className="h-11 text-base"
           onFocus={(event) => event.target.select()}
         />
+
+        {url ? (
+          <p className="text-sm text-muted-foreground" aria-live="polite">
+            {url.length.toLocaleString()} characters
+            {wantedAmbient ? ' · carries a soft version of your background' : ''}
+          </p>
+        ) : null}
 
         {copyFailed ? (
           <p className="text-sm text-muted-foreground">
@@ -119,12 +176,13 @@ export function ShareDialog({ card, filledCount }: ShareDialogProps) {
           <Button
             variant="outline"
             className="h-11"
+            disabled={!url}
             onClick={() => window.open(url, '_blank', 'noopener')}
           >
             <ExternalLink data-icon="inline-start" />
             Open in new tab
           </Button>
-          <Button className="h-11" onClick={() => void shareLink()}>
+          <Button className="h-11" disabled={!url} onClick={() => void shareLink()}>
             {copied ? <Check data-icon="inline-start" /> : canShareNatively ? <Share2 data-icon="inline-start" /> : <Copy data-icon="inline-start" />}
             {copied ? 'Copied' : canShareNatively ? 'Share' : 'Copy link'}
           </Button>

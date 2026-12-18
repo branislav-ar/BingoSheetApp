@@ -12,7 +12,7 @@ interface BingoGridProps {
   onRequestEdit: (index: number) => void
 }
 
-/** The N x N grid. Width is capped by its container; tiles stay square at any size. */
+/** The N x N grid. Tiles are portrait at a minimum and grow to hold their text. */
 export function BingoGrid({
   squares,
   size,

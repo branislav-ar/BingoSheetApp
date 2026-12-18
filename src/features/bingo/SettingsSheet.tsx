@@ -65,7 +65,7 @@ export function SettingsSheet({
       >
         <SheetHeader className="pr-12">
           <SheetTitle>Settings</SheetTitle>
-          <SheetDescription>These apply to this device, not to the cards you share.</SheetDescription>
+          <SheetDescription>Grid size is part of your card. Your background image stays on this device.</SheetDescription>
         </SheetHeader>
 
         <div className="flex flex-col gap-6 px-4 pb-4">
@@ -127,6 +127,10 @@ export function SettingsSheet({
             )}
 
             <p className="text-sm text-muted-foreground">PNG, JPEG, WebP or GIF, up to 10MB.</p>
+            <p className="text-sm text-muted-foreground">
+              A share link carries only a soft wash of its colours, so friends see a hint of it.
+              Export to file keeps the full image.
+            </p>
 
             {/* The whole row is the label, so the tap target is the row (44px), not the 20px box. */}
             <Label

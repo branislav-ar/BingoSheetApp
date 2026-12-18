@@ -146,3 +146,63 @@
     -webkit-tap-highlight-color: transparent;
     }
 }
+
+/* Tile typography and padding. Written as plain unlayered rules — not Tailwind
+   utilities — so they win over the shadcn Textarea's own `px-2.5 py-2 text-base
+   md:text-sm`, and the editor's inline textarea ends up with exactly the
+   metrics of the button it replaces. The numbers come from the per-size
+   custom properties in features/bingo/tile.ts.
+
+   .tile-fit: the font sits at --tile-max unless
+     (a) the longest unbreakable word (--tile-units, em, set inline) would not
+         fit across the tile's inner width at that size, or
+     (b) all the text would not fit inside the MINIMUM tile (--tile-q, set
+         inline from the text's total em width, times the tile's own size);
+   then it shrinks to whichever is smaller, down to --tile-min. Below that the
+   row grows instead. 100cqw is the width of the tile wrapper (a size
+   container); 2px is the border.
+
+   (b) is area / ink = font^2: font = sqrt(w * h / (em * 1.25 * waste)).
+   CSS cannot take the square root of a length, so w * h is approximated by
+   the mean of its sides, sqrt(r) * (w + h / r) / 2, which is within a couple
+   of percent here because w and h / r differ only by the padding.
+
+   The - 1.5px: the system UI font (San Francisco) loosens its spacing as it
+   gets smaller, so a word is wider than "its em width x font size" by roughly
+   1.5px x its em width. Measured in Chrome (Cliffhanger, 4.64em at 100px):
+   8px -> 5.51em, 10.6px -> 5.31em, 14px -> 5.11em; width = em x (size + 1.5px)
+   fits all three. Fonts without that (Roboto) just come out ~1px smaller. */
+.tile-box {
+  padding: var(--tile-py) var(--tile-px);
+}
+.tile-fit {
+  font-size: clamp(
+    var(--tile-min),
+    min(
+      calc((100cqw - 2 * var(--tile-px) - 2px) / var(--tile-units, 1) - 1.5px),
+      calc(
+        var(--tile-q, 9) * var(--tile-sr) *
+          (100cqw - var(--tile-px) - 1px - (var(--tile-py) + 1px) / var(--tile-r))
+      )
+    ),
+    var(--tile-max)
+  );
+  line-height: 1.25;
+}
+/* No container query units (iOS before 16): the fit maths is invalid there and the font
+   would fall back to inherited 16px. Take the floor instead; rows grow, nothing clips. */
+@supports not (width: 1cqw) {
+  .tile-fit {
+    font-size: var(--tile-min);
+  }
+}
+.tile-field {
+  min-height: 0;
+  resize: none;
+  field-sizing: fixed;
+  /* The tile grows to hold the text, so this should never scroll; if the two
+     ever wrap differently it scrolls instead of clipping, without a visible
+     scrollbar taking width away from the text. */
+  overflow: auto;
+  scrollbar-width: none;
+}

@@ -40,8 +40,7 @@ export const MAX_TITLE_LENGTH = 80
 /**
  * What the editor lets you TYPE into a square, by grid size. It has to shrink
  * as the grid grows: a 7x7 tile on a 360px phone is about 42px wide, where 60
- * characters is not legible at any font size. It also keeps a full 7x7 share
- * link near 1900 characters instead of 4259.
+ * characters is not legible at any font size.
  */
 const MAX_SQUARE_LENGTH_BY_SIZE: Record<GridSize, number> = {
   3: 100,

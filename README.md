@@ -23,11 +23,22 @@ npm run lint
 
 The whole card is packed into the hash, so it never reaches the server and the app stays a single
 static file. The play view has no editing path at all. Marks are the viewer's own, kept in their
-browser and keyed by a fingerprint of the link, so two shared cards never share a mark store.
-Completed rows, columns and diagonals are detected and highlighted.
+browser and keyed by a fingerprint of the card (not of the link, which can be written several ways),
+so two shared cards never share a mark store. Completed rows, columns and diagonals are detected and
+highlighted.
 
 A card can also be saved to disk (`Export to file`) and read back (`Import from file`) as plain
-JSON. A background image can be set per device in Settings; it is never part of a share link.
+JSON; the file carries the full background image and the blur setting too, and importing restores
+them on that device.
+
+### The background and where it travels
+
+The full image lives in `localStorage` on the device that chose it (re-encoded to fit a byte budget,
+WebP where the browser can encode it, JPEG where it cannot — Safari — never a multi-megabyte PNG).
+A photo cannot ride in a URL, so a share link carries only a ~40 character **ambient wash**
+(`ambient.ts`): a handful of low-frequency colour coefficients, painted behind the tiles as a soft
+colour field. A viewer's own background always wins over the wash in a link. The exported file is
+the way to move the real picture between devices.
 
 The grid size can be changed at any time, with text already in the card. Growing keeps every
 square. Shrinking carries text from the squares that no longer exist into the free ones, and only
@@ -50,27 +61,47 @@ src/features/bingo/
   card.ts           createEmptyCard, normalizeCard, resizeCard  — pure, total, never throws
   storage.ts        the editable card; reads v2, falls back to v1
   marks.ts          one mark store per shared card
-  share.ts          encode/decode a card to a link, the route, the fingerprint
+  share.ts          the link: version dispatch, old '1' links, the ambient tail, the fingerprint
+  shareCodec.ts     the compact link coder (context mixing + arithmetic coding), payloads 2/3/4
+  sharePrior.ts     FROZEN text the coder is trained on before every encode/decode — part of the format
+  ambient.ts        the ~40 character background wash that rides in a link
   lines.ts          rows, columns and both diagonals for any N
   background.ts     validate, downscale and store the device's background image
   cardFile.ts       export to and import from a .bingo.json file
-  tile.ts           per-size grid, padding, type scale and clamp — literal classes only
+  tile.ts           per-size grid, padding and font bounds — literal classes only, no clamping
   use*.ts           one hook each: card, marks, background, hash route, media query, toast
   *.tsx             BingoCardEditor / SharedCardView and their small parts
 ```
 
-### Two versions, deliberately apart
+### The link format, and why it is frozen
 
-`CARD_VERSION` describes the card **as stored**; the wire version inside a share link is separate
-and lives in `share.ts`. They must never be bumped together: a link, once sent, is out of our
-hands, so changing the stored shape cannot be allowed to invalidate links other people already
-hold. A 5×5 card is still written with wire version 1, byte-identical to what earlier versions
-produced — which also keeps the marks fingerprint stable, so re-sharing an unchanged card does not
-wipe the ticks of everyone following it.
+A link is `#/s/<payload>[.<ambient>]`, and the first character of the payload names how the rest is
+packed:
 
-The same goes for the size a new card starts at (`DEFAULT_SIZE`, currently 4×4). Wire version 1
-means a literal 5×5 inside `share.ts`, not "whatever the default is", so moving the default can
-never change how a link that is already out there opens.
+| first char | meaning |
+| --- | --- |
+| `1` | base64url of UTF-8 JSON — every link written before the compact format. **Read forever.** |
+| `2` | compact text, packed by the context-mixing coder, model primed with `sharePrior.ts` |
+| `3` | compact text, stored as is (when packing would not make it shorter) |
+| `4` | compact text, packed by the same coder with no prior (CJK, Arabic, other scripts the prior lacks) |
+
+The encoder writes whichever of 2, 3 and 4 is shortest. A typical full 5×5 card is ~200–320
+characters, about 65% shorter than the JSON form, and lossless (fuzzed over >100,000 random cards,
+including emoji, CJK and maximum-length squares; payloads are byte-identical in V8 and JavaScriptCore).
+
+**A link, once sent, is out of our hands**, so formats are only ever added, never retired:
+
+- `CARD_VERSION` describes the card as *stored*; the payload version describes the *link*. Never bump
+  one in sympathy with the other.
+- `sharePrior.ts` is part of the format: the coder is trained on it before every encode and decode, so
+  changing one character breaks every payload-`2` link already sent. A better prior must ship as a
+  new payload version beside this one. `shareFormat.golden.json` pins its hash and a set of known
+  payloads.
+- Legacy wire 1 means a literal 5×5 inside `share.ts`, not "whatever the default size is", so moving
+  `DEFAULT_SIZE` (currently 4×4) can never change how an old link opens.
+- The marks fingerprint is taken from what the *old* format would have written for the card
+  (`linkFingerprint`), so a card keeps its ticks whichever of its links you open, and a changed
+  background never resets anyone's marks.
 
 ### Two kinds of reader
 

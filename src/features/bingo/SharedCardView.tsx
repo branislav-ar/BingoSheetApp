@@ -2,9 +2,11 @@ import { useMemo } from 'react'
 import { Grid3x3, RotateCcw } from 'lucide-react'
 import { cn } from 'cn'
 import { Button } from '@/components/ui/button'
+import { ambientWash } from './ambient'
+import { BACKDROP_CHIP } from './backdrop'
 import { CardBackdrop } from './CardBackdrop'
 import { SharedSquare } from './SharedSquare'
-import { cardFingerprint, decodeCard } from './share'
+import { decodeCard, linkFingerprint } from './share'
 import { findCompletedLines, playableCount, squaresInLines } from './lines'
 import { tileScale } from './tile'
 import { useBackground } from './useBackground'
@@ -23,14 +25,30 @@ export function SharedCardView({ encoded }: SharedCardViewProps) {
 
   // Keyed on the link, so following a different card in the same tab starts
   // that card's marks from its own stored state rather than inheriting these.
-  return <SharedCard key={encoded} card={result.card} fingerprint={cardFingerprint(encoded)} />
+  return (
+    <SharedCard
+      key={encoded}
+      card={result.card}
+      ambient={result.ambient}
+      fingerprint={linkFingerprint(encoded, result.card)}
+    />
+  )
 }
 
-function SharedCard({ card, fingerprint }: { card: BingoCard; fingerprint: string }) {
+interface SharedCardProps {
+  card: BingoCard
+  /** The sender's background wash from the link, if they had one. */
+  ambient: string | null
+  fingerprint: string
+}
+
+function SharedCard({ card, ambient, fingerprint }: SharedCardProps) {
   const { marks, markedCount, toggleMark, clearMarks } = useCardMarks(fingerprint, card.size)
-  // The background belongs to whoever is looking, not to the card — it never
-  // travels in the link.
+  // A picture the viewer chose on this device always wins. Failing that, the soft
+  // wash of the sender's background that travelled in the link; the full image only
+  // ever travels in the exported file.
   const { image, blur } = useBackground()
+  const wash = useMemo(() => ambientWash(ambient), [ambient])
 
   const playable = playableCount(card.squares, card.size)
   const completed = useMemo(
@@ -38,12 +56,15 @@ function SharedCard({ card, fingerprint }: { card: BingoCard; fingerprint: strin
     [card.squares, marks, card.size],
   )
   const winning = useMemo(() => squaresInLines(completed), [completed])
+  const hasBackdrop = image !== null || wash !== null
 
   return (
     <Shell>
-      <CardBackdrop image={image} blur={blur} />
+      <CardBackdrop image={image} wash={wash} blur={blur} />
 
-      <header className="flex min-h-11 items-center justify-between gap-3">
+      <header
+        className={cn('flex min-h-11 items-center justify-between gap-3', hasBackdrop && `${BACKDROP_CHIP} px-3`)}
+      >
         <div className="flex items-center gap-2 text-muted-foreground">
           <Grid3x3 className="size-4 shrink-0" aria-hidden="true" />
           <span className="text-sm">Bingo Card Generator</span>
@@ -57,7 +78,7 @@ function SharedCard({ card, fingerprint }: { card: BingoCard; fingerprint: strin
       </header>
 
       <main className="flex flex-col gap-4">
-        <div className="flex flex-col gap-1 text-center">
+        <div className={cn('flex flex-col gap-1 text-center', hasBackdrop && `${BACKDROP_CHIP} px-3 py-2`)}>
           <h1 className="text-xl font-semibold tracking-tight md:text-2xl">
             {card.title || 'Untitled card'}
           </h1>
@@ -87,7 +108,7 @@ function SharedCard({ card, fingerprint }: { card: BingoCard; fingerprint: strin
               size={card.size}
               isMarked={marks[index] ?? false}
               isWinning={winning.has(index)}
-              hasBackground={image !== null}
+              hasBackground={hasBackdrop}
               onToggle={() => toggleMark(index)}
             />
           ))}
@@ -118,7 +139,7 @@ function BrokenLink({ reason }: { reason: 'malformed' | 'unsupported' }) {
 
 function Shell({ children }: { children: React.ReactNode }) {
   return (
-    <div className="mx-auto flex min-h-dvh w-full max-w-[640px] flex-col gap-5 px-3 pt-[max(0.75rem,env(safe-area-inset-top))] pb-[max(1.5rem,env(safe-area-inset-bottom))] sm:px-4">
+    <div className="mx-auto flex min-h-dvh w-full max-w-[640px] flex-col gap-5 px-2 pt-[max(0.75rem,env(safe-area-inset-top))] pb-[max(1.5rem,env(safe-area-inset-bottom))] sm:px-4">
       {children}
     </div>
   )
