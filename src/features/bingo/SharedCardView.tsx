@@ -1,9 +1,10 @@
 import { useMemo } from 'react'
-import { Grid3x3, RotateCcw } from 'lucide-react'
+import { RotateCcw } from 'lucide-react'
 import { cn } from 'cn'
 import { Button } from '@/components/ui/button'
 import { ambientWash } from './ambient'
 import { BACKDROP_CHIP } from './backdrop'
+import { Logo } from '@/components/Logo'
 import { CardBackdrop } from './CardBackdrop'
 import { SharedSquare } from './SharedSquare'
 import { decodeCard, linkFingerprint } from './share'
@@ -71,7 +72,7 @@ function SharedCard({ card, ambient, imageId, fingerprint }: SharedCardProps) {
         className={cn('flex min-h-11 items-center justify-between gap-3', hasBackdrop && `${BACKDROP_CHIP} px-3`)}
       >
         <div className="flex items-center gap-2 text-muted-foreground">
-          <Grid3x3 className="size-4 shrink-0" aria-hidden="true" />
+          <Logo />
           <span className="text-sm">Bingo Card Generator</span>
         </div>
         {markedCount > 0 ? (
@@ -84,12 +85,12 @@ function SharedCard({ card, ambient, imageId, fingerprint }: SharedCardProps) {
 
       <main className="flex min-h-0 flex-1 flex-col gap-3 sm:gap-4">
         <div className={cn('flex flex-col gap-1 text-center', hasBackdrop && `${BACKDROP_CHIP} px-3 py-2`)}>
-          <h1 className="text-xl font-semibold tracking-tight md:text-2xl">
+          <h1 className="text-2xl font-semibold tracking-tight text-balance sm:text-3xl lg:text-4xl">
             {card.title || 'Untitled card'}
           </h1>
           {/* One live region, not two: a second would talk over this one. */}
           <p
-            className={cn('text-sm', completed.length > 0 ? 'font-medium text-success' : 'text-muted-foreground')}
+            className={cn('text-base sm:text-lg', completed.length > 0 ? 'font-medium text-success' : 'text-muted-foreground')}
             role="status"
           >
             {completed.length > 0
@@ -129,7 +130,7 @@ function BrokenLink({ reason }: { reason: 'malformed' | 'unsupported' }) {
   return (
     <Shell>
       <main className="flex flex-col items-center gap-3 py-12 text-center">
-        <Grid3x3 className="size-8 text-muted-foreground" aria-hidden="true" />
+        <Logo className="h-12 sm:h-12" />
         <h1 className="text-xl font-semibold tracking-tight">This card would not open</h1>
         <p className="max-w-sm text-sm text-muted-foreground">
           {reason === 'unsupported'

@@ -1,9 +1,10 @@
 import { useEffect, useRef, useState } from 'react'
-import { Plus } from 'lucide-react'
+import { Pencil, Plus } from 'lucide-react'
 import { cn } from 'cn'
 import { Textarea } from '@/components/ui/textarea'
 import {
   TILE,
+  TILE_BADGE,
   TILE_FIELD,
   TILE_INK,
   TILE_PRESS,
@@ -19,6 +20,8 @@ interface BingoSquareProps {
   size: GridSize
   /** Desktop edits in place; a phone hands off to the bottom sheet instead. */
   inlineEdit: boolean
+  /** This is the square the phone's sheet currently has open. */
+  isOpenInSheet: boolean
   hasBackground: boolean
   onChange: (text: string) => void
   onRequestEdit: () => void
@@ -34,6 +37,7 @@ export function BingoSquare({
   text,
   size,
   inlineEdit,
+  isOpenInSheet,
   hasBackground,
   onChange,
   onRequestEdit,
@@ -93,11 +97,22 @@ export function BingoSquare({
             aria-hidden="true"
           />
         ) : (
-          <span ref={boxRef} className={TILE_TEXT}>
-            <span ref={inkRef} className={TILE_INK}>
-              {text}
+          <>
+            <span ref={boxRef} className={TILE_TEXT}>
+              <span ref={inkRef} className={TILE_INK}>
+                {text}
+              </span>
             </span>
-          </span>
+            {/* Says "this one is written, and you can change it", in the same
+                corner the play view puts its tick. Decoration only: the whole
+                tile has always been the control. */}
+            {!isOpenInSheet ? (
+              <Pencil
+                className={cn(TILE_BADGE, 'text-muted-foreground')}
+                aria-hidden="true"
+              />
+            ) : null}
+          </>
         )}
       </button>
 

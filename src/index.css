@@ -205,6 +205,17 @@
    rules and come out proportional.
 --------------------------------------------------------------------------- */
 .bingo-tile {
+  /*
+   * The corner badge, and the room the text leaves for it. Derived, not guessed:
+   * at 7x7 on a phone a cell is ~47px, and two independent clamps bottomed out on
+   * different floors and let the badge touch the words. Stating the reservation as
+   * the badge's own extent plus a gap keeps them apart at every size.
+   */
+  --badge-offset: clamp(0.5px, 2cqi, 6px);
+  --badge-size: clamp(5px, 12cqi, 22px);
+  --badge-gap: clamp(0.5px, 1.5cqi, 5px);
+  --badge-reserve: calc(var(--badge-offset) + var(--badge-size) + var(--badge-gap));
+
   container-type: inline-size;
   position: relative;
   min-width: 0;
@@ -221,9 +232,20 @@
    is fixed, so this is the box the type has to fit inside. */
 .bingo-tile-text {
   position: absolute;
-  /* 8% of the cell, so the breathing room round the text is the same shape of
-     gap at 3x3 on a phone as at 7x7 on a 4K screen. */
-  inset: clamp(3px, 8cqi, 22px);
+  /*
+   * Vertical first, then horizontal. Both are symmetric (top = bottom,
+   * left = right) so the text stays centred in the cell either way.
+   *
+   * The vertical figure is larger on purpose: it is what keeps the text out
+   * from under the corner badge — the play view's tick and the editor's pencil
+   * both live there. `--badge-reserve` is exactly how far the badge reaches down
+   * plus a gap, so the text starts below it. Reserved in every cell, marked or
+   * not, so ticking a square never re-wraps or re-fits its text.
+   *
+   * Taken out of the height rather than the width because a bingo square holds
+   * a short phrase: narrower lines cost more than one line of height does.
+   */
+  inset: var(--badge-reserve) clamp(3px, 8cqi, 22px);
   display: flex;
   align-items: center;
   justify-content: center;
@@ -261,12 +283,20 @@
   overflow-wrap: anywhere;
 }
 
-.bingo-tile-check {
+/*
+ * The corner badge: the play view's tick, and the editor's pencil. One rule, so
+ * the two sit in exactly the same place and a card looks the same shape whether
+ * you are filling it in or playing it.
+ *
+ * 12% of the cell, in the corner with a small offset. Its bottom edge lands at
+ * 14cqi, just inside the 15cqi the text box leaves free above it.
+ */
+.bingo-tile-badge {
   position: absolute;
-  top: clamp(1px, 4cqi, 10px);
-  right: clamp(1px, 4cqi, 10px);
-  width: clamp(7px, 16cqi, 26px);
-  height: clamp(7px, 16cqi, 26px);
+  top: var(--badge-offset);
+  right: var(--badge-offset);
+  width: var(--badge-size);
+  height: var(--badge-size);
 }
 
 /* The desktop in-place editor. Shows what was typed, not the uppercase the
@@ -280,7 +310,8 @@
   height: 100%;
   min-height: 0;
   border-radius: clamp(3px, 8cqi, 18px);
-  padding: clamp(3px, 8cqi, 22px);
+  /* Matches .bingo-tile-text, so opening a square does not move its words. */
+  padding: var(--badge-reserve) clamp(3px, 8cqi, 22px);
   font-size: clamp(0.5rem, 16cqi, 4rem);
   line-height: 1.2;
   text-align: center;

@@ -7,6 +7,8 @@ interface BingoGridProps {
   squares: string[]
   size: GridSize
   inlineEdit: boolean
+  /** Which square the phone's sheet has open, so that one can drop its pencil. */
+  editingIndex: number | null
   hasBackground: boolean
   onSquareChange: (index: number, text: string) => void
   onRequestEdit: (index: number) => void
@@ -21,6 +23,7 @@ export function BingoGrid({
   squares,
   size,
   inlineEdit,
+  editingIndex,
   hasBackground,
   onSquareChange,
   onRequestEdit,
@@ -35,6 +38,7 @@ export function BingoGrid({
             text={text}
             size={size}
             inlineEdit={inlineEdit}
+            isOpenInSheet={!inlineEdit && editingIndex === index}
             hasBackground={hasBackground}
             onChange={(next) => onSquareChange(index, next)}
             onRequestEdit={() => onRequestEdit(index)}

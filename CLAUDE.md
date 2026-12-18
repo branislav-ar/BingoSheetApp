@@ -35,6 +35,10 @@ Step list 0-6 is done. Remaining work is testing on real phones and Safari, and 
 - `@vercel/blob` for background pictures. The store is public and `VITE_BLOB_BASE_URL`
   points at it; with the variable unset the feature is simply off and links fall back to
   the wash, so local dev and forks work untouched.
+- Brand art is checked in, not fetched: the header mark is `src/assets/brand/logo-glow.webp`
+  behind `<Logo />` (the only place it is used from), and `public/favicon-{16,32}.png` plus
+  `public/apple-touch-icon.png` are linked from `index.html`. `logo-sticker.webp` is unused
+  so far. They were resized with `sips` and `npx sharp-cli`; there is no image dependency.
 - Hosted on Vercel (`vercel.json`); a push to `main` redeploys.
 
 ## Mobile-first (most users are on phones)
@@ -50,11 +54,15 @@ Step list 0-6 is done. Remaining work is testing on real phones and Safari, and 
   height, and the board is `width: 100cqmin; aspect-ratio: 1` (`.bingo-*` in index.css).
   Both pages must stay `h-dvh` flex columns or the stage has no height to measure.
 - The board is top-aligned and centred across, never centred vertically.
-- Padding (8% of the cell), corner, tick and type are all `cqi` of the cell, so there are
-  no per-size scales to tune.
+- Padding, corner, badge and type are all `cqi` of the cell, so there are no per-size
+  scales to tune. Side padding is 8% of the cell; top and bottom are `--badge-reserve`,
+  which is the corner badge's own extent plus a gap, so the text can never run under it.
+- The corner badge is one place and one size (`.bingo-tile-badge`): the play view's tick
+  when a square is marked, the editor's pencil when it has text. The space is reserved in
+  every cell either way, so marking a square never re-wraps or re-fits its words.
 - Words are never split and never hyphenated: text fits on one line, else wraps between
   whole words (`text-wrap: balance`), else `useFitText` shrinks that square's type. Only
-  when a single word still will not fit at 7px does the hook set `data-break` on it, which
+  when a single word still will not fit at 6px does the hook set `data-break` on it, which
   allows that one word to split without a hyphen. Nothing clips, clamps or ellipsizes.
 - `useFitText` measures with a Range, not `scrollWidth`: those properties are whole
   numbers and a word a third of a pixel too wide wraps while they both report a fit.

@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { cn } from 'cn'
-import { Grid3x3 } from 'lucide-react'
+import { Logo } from '@/components/Logo'
 import { BingoGrid } from './BingoGrid'
 import { BingoTitle } from './BingoTitle'
 import { BACKDROP_CHIP } from './backdrop'
@@ -142,7 +142,7 @@ export function BingoCardEditor() {
         className={cn('flex items-center justify-between gap-2', hasBackdrop && `${BACKDROP_CHIP} px-2 py-1`)}
       >
         <div className="flex min-w-0 items-center gap-2">
-          <Grid3x3 className="size-5 shrink-0 text-muted-foreground" aria-hidden="true" />
+          <Logo />
           <h1 className="truncate text-sm font-semibold tracking-tight sm:text-base">
             Bingo Card Generator
           </h1>
@@ -185,7 +185,7 @@ export function BingoCardEditor() {
       <main className="flex min-h-0 flex-1 flex-col gap-3 sm:gap-4">
         <div className={cn('flex shrink-0 flex-col gap-1', hasBackdrop && `${BACKDROP_CHIP} px-3 py-2`)}>
           <BingoTitle title={card.title} onChange={setTitle} />
-          <p className="text-center text-sm text-muted-foreground" role="status">
+          <p className="text-center text-base text-muted-foreground sm:text-lg" role="status">
             {filled === 0
               ? 'Tap any square to write in it.'
               : filled < total
@@ -198,6 +198,7 @@ export function BingoCardEditor() {
           squares={card.squares}
           size={card.size}
           inlineEdit={isDesktop}
+          editingIndex={editingIndex}
           hasBackground={background.image !== null}
           onSquareChange={updateSquare}
           onRequestEdit={setEditingIndex}

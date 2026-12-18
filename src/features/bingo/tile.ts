@@ -30,14 +30,17 @@ export function boardTracks(size: GridSize): string {
 }
 
 /**
- * Whether a marked square gets a tick.
+ * The corner badge: the play view's tick when a square is marked, the editor's
+ * pencil when it has text. The text box leaves this corner free in every cell,
+ * marked or not, so the two never collide and ticking a square cannot re-wrap
+ * its words.
  *
- * At 7x7 it would sit on top of the text, so those squares carry an inset ring
- * instead — colour alone is no use to a red-green colour-blind player.
+ * Shown at every grid size now. It used to be dropped at 7x7 because it landed
+ * on the text and an inset ring stood in for it; with the corner reserved there
+ * is nothing to collide with, and a tick is a plainer signal than a ring for a
+ * player who cannot rely on the colour.
  */
-export function hasCheck(size: GridSize): boolean {
-  return size < 7
-}
+export const TILE_BADGE = 'bingo-tile-badge'
 
 /** The size container that solves for the biggest square the viewport allows. */
 export const BOARD_STAGE = 'bingo-stage'
@@ -60,9 +63,6 @@ export const TILE_TEXT = 'bingo-tile-text'
 
 /** The text itself: uppercase on screen only, never clipped, never clamped. */
 export const TILE_INK = 'bingo-tile-ink'
-
-/** The play view's tick. */
-export const TILE_CHECK = 'bingo-tile-check'
 
 /** The desktop in-place editor, in exactly the box the tile occupied. */
 export const TILE_FIELD = 'bingo-tile-field'

@@ -1,9 +1,8 @@
 import { Check } from 'lucide-react'
 import { cn } from 'cn'
 import {
-  hasCheck,
   TILE,
-  TILE_CHECK,
+  TILE_BADGE,
   TILE_INK,
   TILE_PRESS,
   TILE_SHELL,
@@ -38,7 +37,6 @@ export function SharedSquare({
   onToggle,
 }: SharedSquareProps) {
   const label = `Square ${index + 1}`
-  const showsCheck = hasCheck(size)
   const { boxRef, inkRef } = useFitText(text)
 
   // Nothing written means nothing to watch for, so a blank tile is scenery.
@@ -73,10 +71,6 @@ export function SharedSquare({
             : hasBackground
               ? 'border-border/70 bg-background/70 text-foreground backdrop-blur-sm hover:bg-background/90 active:bg-background/90'
               : 'border-border bg-card text-card-foreground hover:bg-accent hover:text-accent-foreground active:bg-accent',
-          // At 7x7 there is no tick (it would land on the text), so an inner
-          // ring carries the state as well as the fill does — colour alone is
-          // no good to a red-green colour-blind viewer.
-          isMarked && !showsCheck && 'ring-1 ring-success-foreground/60 ring-inset',
           // A finished line reads differently from its individual squares.
           isWinning && (size >= 6 ? 'ring-2 ring-foreground/80' : 'ring-2 ring-success-foreground/70 ring-inset'),
         )}
@@ -87,9 +81,10 @@ export function SharedSquare({
           </span>
         </span>
 
-        {isMarked && showsCheck ? (
-          <Check className={TILE_CHECK} aria-hidden="true" />
-        ) : null}
+        {/* Colour alone must not carry the state, so the tick shows at every
+            grid size; the corner it sits in is reserved whether or not it is
+            there, so marking a square never moves its text. */}
+        {isMarked ? <Check className={TILE_BADGE} aria-hidden="true" /> : null}
       </button>
     </div>
   )
