@@ -42,6 +42,14 @@ export function boardTracks(size: GridSize): string {
  */
 export const TILE_BADGE = 'bingo-tile-badge'
 
+/**
+ * The editor's pencil. It shares the badge's corner but is deliberately much
+ * smaller: the tick is a state you read across the whole board at a glance,
+ * while the pencil only hints that a square can be changed, and at the tick's
+ * size it shouted. Geometry is in `--pencil-*` in index.css.
+ */
+export const TILE_PENCIL = 'bingo-tile-pencil'
+
 /** The size container that solves for the biggest square the viewport allows. */
 export const BOARD_STAGE = 'bingo-stage'
 

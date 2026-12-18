@@ -4,7 +4,7 @@ import { cn } from 'cn'
 import { Textarea } from '@/components/ui/textarea'
 import {
   TILE,
-  TILE_BADGE,
+  TILE_PENCIL,
   TILE_FIELD,
   TILE_INK,
   TILE_PRESS,
@@ -80,7 +80,7 @@ export function BingoSquare({
         className={cn(
           TILE_SHELL,
           TILE_PRESS,
-          'group flex cursor-text items-center justify-center',
+          'group flex cursor-pointer items-center justify-center',
           // Over a photo the tile has to carry its own legibility.
           hasBackground
             ? 'border-border/70 bg-background/70 text-foreground backdrop-blur-sm'
@@ -108,7 +108,7 @@ export function BingoSquare({
                 tile has always been the control. */}
             {!isOpenInSheet ? (
               <Pencil
-                className={cn(TILE_BADGE, 'text-muted-foreground')}
+                className={cn(TILE_PENCIL, 'text-muted-foreground')}
                 aria-hidden="true"
               />
             ) : null}

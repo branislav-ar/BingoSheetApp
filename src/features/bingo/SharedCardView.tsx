@@ -73,7 +73,7 @@ function SharedCard({ card, ambient, imageId, fingerprint }: SharedCardProps) {
       >
         <div className="flex items-center gap-2 text-muted-foreground">
           <Logo />
-          <span className="text-sm">Bingo Card Generator</span>
+          <span className="text-base sm:text-lg">Bingo Card Generator</span>
         </div>
         {markedCount > 0 ? (
           <Button variant="ghost" size="sm" className="h-11" onClick={clearMarks}>

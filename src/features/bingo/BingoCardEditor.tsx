@@ -143,7 +143,7 @@ export function BingoCardEditor() {
       >
         <div className="flex min-w-0 items-center gap-2">
           <Logo />
-          <h1 className="truncate text-sm font-semibold tracking-tight sm:text-base">
+          <h1 className="truncate text-base font-semibold tracking-tight sm:text-lg">
             Bingo Card Generator
           </h1>
         </div>

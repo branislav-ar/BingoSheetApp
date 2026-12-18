@@ -149,6 +149,29 @@
   button {
     -webkit-tap-highlight-color: transparent;
     }
+  /*
+   * Anything clickable says so under the mouse.
+   *
+   * Tailwind v4's preflight sets `cursor: default` on buttons, where v3 left
+   * the browser's `pointer`. Every button in the app inherited that: the
+   * header icons, the share and settings dialogs, the menu, the grid-size
+   * radios. Fixing it per component meant remembering a class on every new
+   * button, so it is stated once here.
+   *
+   * Radix builds its checkbox, radio and menu items out of real buttons, so
+   * `button` already covers them; the role selectors are for anything that is
+   * not. Disabled controls keep whatever they set (the blur toggle shows
+   * `not-allowed` when there is no background), and text fields keep their
+   * caret — the share link is a field you select from, not a button.
+   */
+  button:not(:disabled),
+  [role='button']:not([aria-disabled='true']),
+  [role='menuitem'],
+  [role='option'],
+  [role='tab'],
+  summary {
+    cursor: pointer;
+    }
 }
 
 /* ---------------------------------------------------------------------------
@@ -215,6 +238,25 @@
   --badge-size: clamp(5px, 12cqi, 22px);
   --badge-gap: clamp(0.5px, 1.5cqi, 5px);
   --badge-reserve: calc(var(--badge-offset) + var(--badge-size) + var(--badge-gap));
+
+  /*
+   * The editor's pencil is its own size: a hint that a square can be changed,
+   * not a state to read across the board, so it is far smaller than the tick
+   * and sits further in from the corner. ~6.5% of the cell, ~7% in from each
+   * edge.
+   *
+   * The offset is capped at whatever is left of `--badge-reserve` above the
+   * text, so the pencil cannot grow out of the corner the text leaves free.
+   * That cap only bites at 7x7 on a small phone, where a cell is ~47px and the
+   * reserve is ~7px: there the pencil lands at the floor and tucks right into
+   * the corner instead of overlapping the words. The cap keeps a gap of its own,
+   * because a glyph's painted box can sit a fraction above its line box.
+   */
+  --pencil-size: clamp(5px, 6.5cqi, 16px);
+  --pencil-offset: min(
+    7cqi,
+    calc(var(--badge-reserve) - var(--pencil-size) - max(1px, 1.5cqi))
+  );
 
   container-type: inline-size;
   position: relative;
@@ -297,6 +339,32 @@
   right: var(--badge-offset);
   width: var(--badge-size);
   height: var(--badge-size);
+}
+
+/* The editor's pencil shares the badge's corner but not its size: see
+   `--pencil-size` above for why it is so much smaller than the tick. */
+.bingo-tile-pencil {
+  position: absolute;
+  top: var(--pencil-offset);
+  right: var(--pencil-offset);
+  width: var(--pencil-size);
+  height: var(--pencil-size);
+}
+
+/*
+ * A square is a button, so the mouse says so. `cursor` inherits, but the text
+ * inside a tile would otherwise pick up the I-beam from the UA sheet, so the
+ * whole subtree is covered and the one genuine text surface — the desktop
+ * in-place editor — is put back.
+ */
+.bingo-tile-shell,
+.bingo-tile-shell * {
+  cursor: pointer;
+}
+
+.bingo-tile-field,
+.bingo-tile-field * {
+  cursor: text;
 }
 
 /* The desktop in-place editor. Shows what was typed, not the uppercase the

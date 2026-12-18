@@ -69,7 +69,7 @@ export function BingoTitle({ title, onChange }: BingoTitleProps) {
       type="button"
       onClick={() => setEditing(true)}
       aria-label={title ? `Card title: ${title}` : 'Name your card'}
-      className={`${TYPE} cursor-text rounded-md border border-transparent px-2 py-1 text-balance hover:border-border focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 outline-none`}
+      className={`${TYPE} cursor-pointer rounded-md border border-transparent px-2 py-1 text-balance hover:border-border focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 outline-none`}
     >
       {title ? (
         <>
@@ -77,7 +77,7 @@ export function BingoTitle({ title, onChange }: BingoTitleProps) {
           {/* Inside the text, not beside it, so it rides along with the last
               word when the title wraps. A thin space keeps it off the letter. */}
           <Pencil
-            className="ml-[0.25em] inline-block size-[0.5em] align-super text-muted-foreground"
+            className="ml-[0.15em] inline-block size-[max(10px,0.3em)] align-super text-muted-foreground"
             aria-hidden="true"
           />
         </>
