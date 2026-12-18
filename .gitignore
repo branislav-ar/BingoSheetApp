@@ -26,3 +26,6 @@ dist-ssr
 # Env files and Vercel local state
 .env*
 .vercel
+
+# Local Claude Code session notes (personal; the skills in .claude/skills ARE committed)
+.claude/context/

@@ -49,7 +49,7 @@ Save this session's context to `.claude/context/session-context.md`. Optional no
    - If `archive.md` does not exist, create it with the heading `# Session Context Archive` and a one-line comment `<!-- Older session log entries, newest first. -->`.
    - Insert the moved entries directly under that heading, so the archive is newest first too. Keep their relative order. Remove them from `session-context.md`.
 
-7. **Keep it clean.** Plain readable markdown only. Never write secrets, tokens, `.env` values or the user's email address into these files; they may be committed to git.
+7. **Keep it clean.** Plain readable markdown only. Never write secrets, tokens, `.env` values or the user's email address into these files; the folder is gitignored, but keep them clean anyway.
 
 8. **Reply with exactly 2 lines**: what was saved (entry title, and that Current state was rewritten), and whether any entries were archived. Nothing else.
 

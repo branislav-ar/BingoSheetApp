@@ -10,7 +10,7 @@ Commit the working-tree changes of this project to the local git repo. **Do not 
 
 1. Run `git status --short`. If there is nothing to commit, say so and stop.
 2. Run `npm run build` and `npm run lint` (CLAUDE.md requires both before a step is finished). If either fails, fix the errors first, or stop and show the exact error if the fix is not obvious.
-3. Check what would be staged. Never commit `.env*`, credentials, keys, `node_modules`, `dist` or `.vercel`. If something like that shows up, leave it out and tell the user.
+3. Check what would be staged. Never commit `.env*`, credentials, keys, `node_modules`, `dist` or `.vercel`. If something like that shows up, leave it out and tell the user. `.claude/context/` (the personal session notes written by `/save-context`) is gitignored and must never be committed; if it shows up as staged or tracked, unstage it with `git rm --cached` and tell the user. `.claude/skills/` and `CLAUDE.md` are project config and ARE committed like any other change.
 4. Stage with `git add -A`, then review `git diff --cached --stat`.
 5. Commit on the current branch (should be `main`).
    - If the user gave a message (`$ARGUMENTS`), use it as the subject line.
