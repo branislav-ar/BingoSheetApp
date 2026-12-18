@@ -1,22 +1,50 @@
 /**
- * Optional short links through is.gd, a free third-party service.
+ * Short links through is.gd, a free third-party service.
  *
- * This is the only place the app talks to a server. It runs only when the user presses
- * "Make a short link", and the full link (which contains the whole card) is sent to
- * the service so it can redirect to it. Nothing else in the app makes a network call.
+ * Called straight from the browser — there is no function of ours in the middle. The
+ * whole card travels inside the link, text and all, so this only ever runs once the
+ * user has ticked the box in the share dialog; that choice is remembered, and from
+ * then on the link is shortened as soon as the dialog has one.
+ *
+ * Results are cached per long URL for the session, so reopening the dialog on an
+ * unchanged card never mints a second short link.
  */
 
 const ENDPOINT = 'https://is.gd/create.php'
 const SHORT_PREFIX = 'https://is.gd/'
 const TIMEOUT_MS = 10_000
 
+/** Whether the user has agreed to send their links to is.gd. Off until they say so. */
+const CONSENT_KEY = 'bingo:shorten:consent:v1'
+
+export function loadShortenConsent(): boolean {
+  try {
+    return localStorage.getItem(CONSENT_KEY) === '1'
+  } catch {
+    return false
+  }
+}
+
+export function saveShortenConsent(allowed: boolean): void {
+  try {
+    localStorage.setItem(CONSENT_KEY, allowed ? '1' : '0')
+  } catch {
+    // The choice holds for this session either way.
+  }
+}
+
 /** Remembered for the session, so reopening the dialog never mints a second short link. */
 const cache = new Map<string, string>()
 
 export class ShortenError extends Error {}
 
+/** A short link already made for this exact long one, without going near the network. */
+export function peekShortUrl(longUrl: string): string | null {
+  return cache.get(longUrl) ?? null
+}
+
 /** Addresses the service cannot reach, so it refuses them: dev servers and home networks. */
-function isLocalAddress(longUrl: string): boolean {
+export function isLocalAddress(longUrl: string): boolean {
   try {
     const host = new URL(longUrl).hostname
     return (

@@ -32,19 +32,25 @@ export function CardMenu({ onExport, onPickFile, onClear }: CardMenuProps) {
             <Ellipsis />
           </Button>
         </DropdownMenuTrigger>
-        <DropdownMenuContent align="end">
-          <DropdownMenuItem onSelect={onExport} className="h-11">
+        {/* By default the content takes the width of its trigger, which here is a 44px
+            icon button, so every label was cut off. Sized by its longest item instead,
+            and capped so it cannot run past the edge of a narrow phone. */}
+        <DropdownMenuContent
+          align="end"
+          className="w-auto min-w-max max-w-[calc(100vw-1rem)]"
+        >
+          <DropdownMenuItem onSelect={onExport} className="h-11 whitespace-nowrap">
             <Download />
             Export to file
           </DropdownMenuItem>
-          <DropdownMenuItem onSelect={() => fileRef.current?.click()} className="h-11">
+          <DropdownMenuItem onSelect={() => fileRef.current?.click()} className="h-11 whitespace-nowrap">
             <Upload />
             Import from file
           </DropdownMenuItem>
           <DropdownMenuSeparator />
-          <DropdownMenuItem variant="destructive" onSelect={onClear} className="h-11">
+          <DropdownMenuItem variant="destructive" onSelect={onClear} className="h-11 whitespace-nowrap">
             <Eraser />
-            Clear card
+            Clear bingo card
           </DropdownMenuItem>
         </DropdownMenuContent>
       </DropdownMenu>

@@ -7,8 +7,9 @@ import { BACKDROP_CHIP } from './backdrop'
 import { CardBackdrop } from './CardBackdrop'
 import { SharedSquare } from './SharedSquare'
 import { decodeCard, linkFingerprint } from './share'
+import { shareImageUrl } from './shareImage'
 import { findCompletedLines, playableCount, squaresInLines } from './lines'
-import { tileScale } from './tile'
+import { BOARD, BOARD_STAGE, boardTracks } from './tile'
 import { useBackground } from './useBackground'
 import { useCardMarks } from './useCardMarks'
 import type { BingoCard } from './types'
@@ -30,6 +31,7 @@ export function SharedCardView({ encoded }: SharedCardViewProps) {
       key={encoded}
       card={result.card}
       ambient={result.ambient}
+      imageId={result.imageId}
       fingerprint={linkFingerprint(encoded, result.card)}
     />
   )
@@ -39,16 +41,19 @@ interface SharedCardProps {
   card: BingoCard
   /** The sender's background wash from the link, if they had one. */
   ambient: string | null
+  /** The id of the sender's full picture in the share store, if the link carried one. */
+  imageId: string | null
   fingerprint: string
 }
 
-function SharedCard({ card, ambient, fingerprint }: SharedCardProps) {
+function SharedCard({ card, ambient, imageId, fingerprint }: SharedCardProps) {
   const { marks, markedCount, toggleMark, clearMarks } = useCardMarks(fingerprint, card.size)
-  // A picture the viewer chose on this device always wins. Failing that, the soft
-  // wash of the sender's background that travelled in the link; the full image only
-  // ever travels in the exported file.
+  // A picture the viewer chose on this device always wins. Failing that, the sender's
+  // own picture from the share store, with the wash that travelled in the link
+  // underneath it — shown while it loads, and left in place if it never arrives.
   const { image, blur } = useBackground()
   const wash = useMemo(() => ambientWash(ambient), [ambient])
+  const shared = useMemo(() => shareImageUrl(imageId), [imageId])
 
   const playable = playableCount(card.squares, card.size)
   const completed = useMemo(
@@ -56,11 +61,11 @@ function SharedCard({ card, ambient, fingerprint }: SharedCardProps) {
     [card.squares, marks, card.size],
   )
   const winning = useMemo(() => squaresInLines(completed), [completed])
-  const hasBackdrop = image !== null || wash !== null
+  const hasBackdrop = image !== null || wash !== null || shared !== null
 
   return (
     <Shell>
-      <CardBackdrop image={image} wash={wash} blur={blur} />
+      <CardBackdrop image={image} wash={wash} shared={shared} blur={blur} />
 
       <header
         className={cn('flex min-h-11 items-center justify-between gap-3', hasBackdrop && `${BACKDROP_CHIP} px-3`)}
@@ -77,7 +82,7 @@ function SharedCard({ card, ambient, fingerprint }: SharedCardProps) {
         ) : null}
       </header>
 
-      <main className="flex flex-col gap-4">
+      <main className="flex min-h-0 flex-1 flex-col gap-3 sm:gap-4">
         <div className={cn('flex flex-col gap-1 text-center', hasBackdrop && `${BACKDROP_CHIP} px-3 py-2`)}>
           <h1 className="text-xl font-semibold tracking-tight md:text-2xl">
             {card.title || 'Untitled card'}
@@ -95,23 +100,25 @@ function SharedCard({ card, ambient, fingerprint }: SharedCardProps) {
           </p>
         </div>
 
-        <div
-          role="group"
-          aria-label="Bingo squares"
-          className={cn('grid', tileScale(card.size).grid)}
-        >
-          {card.squares.map((text, index) => (
-            <SharedSquare
-              key={index}
-              index={index}
-              text={text}
-              size={card.size}
-              isMarked={marks[index] ?? false}
-              isWinning={winning.has(index)}
-              hasBackground={hasBackdrop}
-              onToggle={() => toggleMark(index)}
-            />
-          ))}
+        <div className={BOARD_STAGE}>
+          <div
+            role="group"
+            aria-label="Bingo squares"
+            className={cn(BOARD, boardTracks(card.size))}
+          >
+            {card.squares.map((text, index) => (
+              <SharedSquare
+                key={index}
+                index={index}
+                text={text}
+                size={card.size}
+                isMarked={marks[index] ?? false}
+                isWinning={winning.has(index)}
+                hasBackground={hasBackdrop}
+                onToggle={() => toggleMark(index)}
+              />
+            ))}
+          </div>
         </div>
       </main>
     </Shell>
@@ -137,9 +144,13 @@ function BrokenLink({ reason }: { reason: 'malformed' | 'unsupported' }) {
   )
 }
 
+/**
+ * Exactly as tall as the viewport, so the board can take whatever the header
+ * and title leave and no more.
+ */
 function Shell({ children }: { children: React.ReactNode }) {
   return (
-    <div className="mx-auto flex min-h-dvh w-full max-w-[640px] flex-col gap-5 px-2 pt-[max(0.75rem,env(safe-area-inset-top))] pb-[max(1.5rem,env(safe-area-inset-bottom))] sm:px-4">
+    <div className="mx-auto flex h-dvh w-full flex-col gap-3 overflow-hidden px-2 pt-[max(0.75rem,env(safe-area-inset-top))] pb-[max(0.75rem,env(safe-area-inset-bottom))] sm:gap-4 sm:px-4">
       {children}
     </div>
   )

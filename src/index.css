@@ -6,7 +6,11 @@
 
 @theme inline {
     --font-heading: var(--font-sans);
-    --font-sans: ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+    /* Figtree, self-hosted via @fontsource-variable/figtree (imported in main.tsx).
+       The old system stack stays behind it as the fallback, which is also what the
+       page renders with until the font loads — useFitText re-measures on
+       document.fonts.ready so squares are not left sized for the wrong font. */
+    --font-sans: 'Figtree Variable', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
     --color-sidebar-ring: var(--sidebar-ring);
     --color-sidebar-border: var(--sidebar-border);
     --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
@@ -147,62 +151,142 @@
     }
 }
 
-/* Tile typography and padding. Written as plain unlayered rules — not Tailwind
-   utilities — so they win over the shadcn Textarea's own `px-2.5 py-2 text-base
-   md:text-sm`, and the editor's inline textarea ends up with exactly the
-   metrics of the button it replaces. The numbers come from the per-size
-   custom properties in features/bingo/tile.ts.
+/* ---------------------------------------------------------------------------
+   The board.
 
-   .tile-fit: the font sits at --tile-max unless
-     (a) the longest unbreakable word (--tile-units, em, set inline) would not
-         fit across the tile's inner width at that size, or
-     (b) all the text would not fit inside the MINIMUM tile (--tile-q, set
-         inline from the text's total em width, times the tile's own size);
-   then it shrinks to whichever is smaller, down to --tile-min. Below that the
-   row grows instead. 100cqw is the width of the tile wrapper (a size
-   container); 2px is the border.
+   The board is the largest SQUARE that fits whatever the header and title
+   leave of the viewport, and every cell inside it is a square too. All of it
+   is CSS, so a rotation or a window drag re-solves it without a resize
+   listener.
 
-   (b) is area / ink = font^2: font = sqrt(w * h / (em * 1.25 * waste)).
-   CSS cannot take the square root of a length, so w * h is approximated by
-   the mean of its sides, sqrt(r) * (w + h / r) / 2, which is within a couple
-   of percent here because w and h / r differ only by the padding.
+   `.bingo-stage` is a size container with a definite height (it is `flex: 1`
+   inside a `100dvh` column), so `100cqmin` resolves to exactly
+   min(stage width, stage height) — the side of the biggest square that fits.
+   The board takes that as its width and `aspect-ratio: 1` for its height.
 
-   The - 1.5px: the system UI font (San Francisco) loosens its spacing as it
-   gets smaller, so a word is wider than "its em width x font size" by roughly
-   1.5px x its em width. Measured in Chrome (Cliffhanger, 4.64em at 100px):
-   8px -> 5.51em, 10.6px -> 5.31em, 14px -> 5.11em; width = em x (size + 1.5px)
-   fits all three. Fonts without that (Roboto) just come out ~1px smaller. */
-.tile-box {
-  padding: var(--tile-py) var(--tile-px);
+   With N equal columns, N equal rows and one gap value, a square board makes
+   square cells on its own: no cell has a size of its own to get wrong.
+--------------------------------------------------------------------------- */
+.bingo-stage {
+  flex: 1 1 0;
+  min-height: 0;
+  min-width: 0;
+  container-type: size;
+  display: grid;
+  /* Top-aligned, centred across. On a narrow screen the board is limited by
+     width, so centring it vertically would leave it floating with a band of
+     empty space above; it belongs directly under the title. */
+  align-items: start;
+  justify-items: center;
 }
-.tile-fit {
-  font-size: clamp(
-    var(--tile-min),
-    min(
-      calc((100cqw - 2 * var(--tile-px) - 2px) / var(--tile-units, 1) - 1.5px),
-      calc(
-        var(--tile-q, 9) * var(--tile-sr) *
-          (100cqw - var(--tile-px) - 1px - (var(--tile-py) + 1px) / var(--tile-r))
-      )
-    ),
-    var(--tile-max)
-  );
-  line-height: 1.25;
+
+.bingo-board {
+  --board-gap: clamp(2px, 1.1cqmin, 14px);
+  width: 100cqmin;
+  aspect-ratio: 1;
+  display: grid;
+  gap: var(--board-gap);
 }
-/* No container query units (iOS before 16): the fit maths is invalid there and the font
-   would fall back to inherited 16px. Take the floor instead; rows grow, nothing clips. */
-@supports not (width: 1cqw) {
-  .tile-fit {
-    font-size: var(--tile-min);
+
+/* iOS before 16 has no container units. Fall back to the full column width,
+   which is how every build before this one laid the board out. */
+@supports not (width: 1cqmin) {
+  .bingo-board {
+    width: 100%;
   }
 }
-.tile-field {
+
+/* ---------------------------------------------------------------------------
+   One cell.
+
+   Each cell is its own inline-size container, so everything inside it — the
+   padding, the corner, the tick and the type — is a share of that cell rather
+   than a number picked per grid size. A 7x7 cell and a 3x3 cell run the same
+   rules and come out proportional.
+--------------------------------------------------------------------------- */
+.bingo-tile {
+  container-type: inline-size;
+  position: relative;
+  min-width: 0;
   min-height: 0;
+}
+
+.bingo-tile-shell {
+  position: absolute;
+  inset: 0;
+  border-radius: clamp(3px, 8cqi, 18px);
+}
+
+/* The text box: the cell less its padding. Height is fixed, because the board
+   is fixed, so this is the box the type has to fit inside. */
+.bingo-tile-text {
+  position: absolute;
+  /* 8% of the cell, so the breathing room round the text is the same shape of
+     gap at 3x3 on a phone as at 7x7 on a 4K screen. */
+  inset: clamp(3px, 8cqi, 22px);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  /* Type is a share of the cell, floored so a 7x7 on a small phone stays
+     readable. `--fit` is the shrink useFitText applies when the text is too
+     long for the box; it may take the size below the floor, because showing
+     the words in full matters more than any minimum. */
+  font-size: calc(clamp(0.5rem, 16cqi, 4rem) * var(--fit, 1));
+  line-height: 1.2;
+}
+
+/* Never clipped, never clamped, never an ellipsis: whatever was typed is on
+   screen in full.
+
+   Words are never split and never hyphenated. Text goes on one line if it can,
+   wraps between whole words if it cannot, and `text-wrap: balance` evens the
+   line lengths out. When even that does not fit, useFitText shrinks the type
+   for that one square rather than breaking anything.
+
+   The one exception is set by useFitText itself, on a square where a single
+   word is still too wide at the smallest readable size: it adds
+   `data-break` below, which lets that word split — never with a hyphen. */
+.bingo-tile-ink {
+  display: block;
+  width: 100%;
+  text-align: center;
+  text-transform: uppercase;
+  overflow-wrap: normal;
+  word-break: normal;
+  hyphens: none;
+  text-wrap: balance;
+}
+
+.bingo-tile-ink[data-break='true'] {
+  overflow-wrap: anywhere;
+}
+
+.bingo-tile-check {
+  position: absolute;
+  top: clamp(1px, 4cqi, 10px);
+  right: clamp(1px, 4cqi, 10px);
+  width: clamp(7px, 16cqi, 26px);
+  height: clamp(7px, 16cqi, 26px);
+}
+
+/* The desktop in-place editor. Shows what was typed, not the uppercase the
+   tile displays, and sits in exactly the box the tile occupied. Plain rules
+   rather than utilities so they beat the shadcn Textarea's own padding and
+   type size. */
+.bingo-tile-field {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  min-height: 0;
+  border-radius: clamp(3px, 8cqi, 18px);
+  padding: clamp(3px, 8cqi, 22px);
+  font-size: clamp(0.5rem, 16cqi, 4rem);
+  line-height: 1.2;
+  text-align: center;
+  overflow-wrap: anywhere;
   resize: none;
   field-sizing: fixed;
-  /* The tile grows to hold the text, so this should never scroll; if the two
-     ever wrap differently it scrolls instead of clipping, without a visible
-     scrollbar taking width away from the text. */
   overflow: auto;
   scrollbar-width: none;
 }

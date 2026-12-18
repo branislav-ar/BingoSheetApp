@@ -3,14 +3,14 @@ import { Plus } from 'lucide-react'
 import { cn } from 'cn'
 import { Textarea } from '@/components/ui/textarea'
 import {
-  fitStyle,
+  TILE,
   TILE_FIELD,
+  TILE_INK,
   TILE_PRESS,
   TILE_SHELL,
-  TILE_WRAPPER,
-  TILE_WRAP,
-  tileScale,
+  TILE_TEXT,
 } from './tile'
+import { useFitText } from './useFitText'
 import { maxSquareLength, type GridSize } from './types'
 
 interface BingoSquareProps {
@@ -27,7 +27,7 @@ interface BingoSquareProps {
 /**
  * One tile of the editor. Reads as plain text until activated. On desktop it
  * swaps to a textarea in place; on a phone it asks the editor to open the
- * square sheet, because a 42px tile has nowhere to put a caret.
+ * square sheet, because a small tile has nowhere to put a caret.
  */
 export function BingoSquare({
   index,
@@ -45,7 +45,7 @@ export function BingoSquare({
   const buttonRef = useRef<HTMLButtonElement>(null)
   const textareaRef = useRef<HTMLTextAreaElement>(null)
   const shouldReturnFocus = useRef(false)
-  const scale = tileScale(size)
+  const { boxRef, inkRef } = useFitText(text)
 
   useEffect(() => {
     if (isEditing) {
@@ -65,10 +65,9 @@ export function BingoSquare({
   const isEmpty = text === ''
 
   return (
-    <div className={cn(TILE_WRAPPER, scale.vars, 'scroll-mt-4')} data-square-index={index}>
+    <div className={TILE} data-square-index={index}>
       {/* Stays in the layout while the textarea is open (hidden, not removed),
-          so the tile keeps the size its text needs and the row does not jump
-          as you type. */}
+          so focus can come back to it when editing ends. */}
       <button
         ref={buttonRef}
         type="button"
@@ -84,22 +83,24 @@ export function BingoSquare({
             : isEmpty
               ? 'border-dashed border-border/60 bg-card/40 text-muted-foreground'
               : 'border-border bg-card text-card-foreground',
-          !hasBackground && isEmpty && 'border-dashed',
           'hover:bg-accent hover:text-accent-foreground active:bg-accent',
           isEditing && 'invisible',
         )}
       >
         {isEmpty ? (
           <Plus
-            className="size-3.5 opacity-40 transition-opacity group-hover:opacity-100"
+            className="size-[clamp(8px,22cqi,32px)] opacity-40 transition-opacity group-hover:opacity-100"
             aria-hidden="true"
           />
         ) : (
-          <span className={TILE_WRAP} style={fitStyle(text)}>
-            {text}
+          <span ref={boxRef} className={TILE_TEXT}>
+            <span ref={inkRef} className={TILE_INK}>
+              {text}
+            </span>
           </span>
         )}
       </button>
+
       {isEditing ? (
         <Textarea
           ref={textareaRef}
@@ -115,7 +116,6 @@ export function BingoSquare({
               setWantsInlineEdit(false)
             }
           }}
-          style={fitStyle(text)}
           className={TILE_FIELD}
         />
       ) : null}

@@ -22,6 +22,16 @@ import { isGridSize, squareCount, type BingoCard, type GridSize } from './types'
  * background (ambient.ts). '.' is not in the base64url alphabet, so it can never be
  * mistaken for payload, and a damaged or oversized tail is dropped without failing the
  * card.
+ *
+ * A second tail, `.<imageId>`, names the sender's full picture in our Blob store
+ * (shareImage.ts). It is written only when there is one, so a card without a picture
+ * encodes byte for byte as it always has. The ambient slot is still there when only the
+ * picture exists, left empty: `<payload>..<imageId>`.
+ *
+ * Deliberately a tail rather than a new payload version. A build from before this
+ * change sees a tail with a '.' in it, fails its own ambient check and drops the lot,
+ * so the card still opens — plainly, without the background. A version 5 would have
+ * made those same builds refuse the card outright.
  */
 const LEGACY_VERSION = '1'
 
@@ -58,19 +68,32 @@ export function parseRoute(hash: string): Route {
 }
 
 /**
- * The payload for a card, shortest-of-three, plus the sender's background wash when
- * there is one. Synchronous; costs tens of milliseconds, so call it when a link is
- * wanted, not on every keystroke.
+ * The payload for a card, shortest-of-three, plus the sender's background wash and
+ * picture id when there are any. Synchronous; costs tens of milliseconds, so call it
+ * when a link is wanted, not on every keystroke.
  */
-export function encodeCard(card: BingoCard, ambient: string | null = null): string {
+export function encodeCard(
+  card: BingoCard,
+  ambient: string | null = null,
+  imageId: string | null = null,
+): string {
   const payload = encodePayload({ size: card.size, title: card.title, squares: card.squares })
-  return isValidAmbient(ambient) ? payload + AMBIENT_SEPARATOR + ambient : payload
+  const wash = isValidAmbient(ambient) ? ambient : ''
+
+  // No picture: exactly the one-or-no-tail link every earlier build wrote.
+  if (!isValidImageId(imageId)) return wash === '' ? payload : payload + AMBIENT_SEPARATOR + wash
+
+  return payload + AMBIENT_SEPARATOR + wash + AMBIENT_SEPARATOR + imageId
 }
 
 /** An absolute link to the read-only view of this card. */
-export function buildShareUrl(card: BingoCard, ambient: string | null = null): string {
+export function buildShareUrl(
+  card: BingoCard,
+  ambient: string | null = null,
+  imageId: string | null = null,
+): string {
   const { origin, pathname, search } = window.location
-  return `${origin}${pathname}${search}${SHARE_PREFIX}${encodeCard(card, ambient)}`
+  return `${origin}${pathname}${search}${SHARE_PREFIX}${encodeCard(card, ambient, imageId)}`
 }
 
 export type DecodeResult =
@@ -79,6 +102,8 @@ export type DecodeResult =
       card: BingoCard
       /** The sender's background wash, still packed, or null. Untrusted: decode it with decodeAmbient. */
       ambient: string | null
+      /** The id of the sender's full picture, shape-checked only, or null. */
+      imageId: string | null
     }
   | { ok: false; reason: 'malformed' | 'unsupported' }
 
@@ -92,17 +117,21 @@ export function decodeCard(rawEncoded: string): DecodeResult {
   const encoded = tidyPayload(rawEncoded)
   if (encoded.slice(0, 1) === LEGACY_VERSION) return decodeLegacy(encoded)
 
-  const dot = encoded.indexOf(AMBIENT_SEPARATOR)
-  const payload = dot === -1 ? encoded : encoded.slice(0, dot)
-  const tail = dot === -1 ? null : encoded.slice(dot + 1)
+  // [payload, ambient, imageId]. Either tail may be empty or absent, and anything
+  // past the third part is from a future version: ignored, never a reason to fail.
+  const parts = encoded.split(AMBIENT_SEPARATOR)
 
-  const result = decodePayload(payload)
+  const result = decodePayload(parts[0] ?? '')
   if (!result.ok) return result
+
+  const wash = parts[1] ?? null
+  const image = parts[2] ?? null
 
   return {
     ok: true,
     card: normalizeCard(result.card),
-    ambient: isValidAmbient(tail) ? tail : null,
+    ambient: isValidAmbient(wash) ? wash : null,
+    imageId: isValidImageId(image) ? image : null,
   }
 }
 
@@ -132,6 +161,7 @@ function decodeLegacy(encoded: string): DecodeResult {
     ok: true,
     card: normalizeCard({ size, title: parsed.t, squares: parsed.s }),
     ambient: null,
+    imageId: null,
   }
 }
 
@@ -191,7 +221,7 @@ function tidyPayload(encoded: string): string {
 }
 
 /** cyrb53-style hash of a string, base 36. Not cryptographic; only needs to spread. */
-function hashText(text: string): string {
+export function hashText(text: string): string {
   let h1 = 0xdeadbeef
   let h2 = 0x41c6ce57
 
@@ -210,6 +240,15 @@ function hashText(text: string): string {
 /** Cheap shape check; the real validation is decodeAmbient, which never throws. */
 function isValidAmbient(text: string | null): text is string {
   return text !== null && text.length > 0 && text.length <= MAX_AMBIENT_CHARS && /^[A-Za-z0-9_-]+$/.test(text)
+}
+
+/**
+ * Shape only. Kept here rather than imported from shareImage.ts so the link format
+ * owns its own grammar: what a link may contain cannot start depending on whether a
+ * particular build has a picture store configured.
+ */
+function isValidImageId(text: string | null): text is string {
+  return text !== null && /^[A-Za-z0-9_-]{22}$/.test(text)
 }
 
 /** UTF-8 bytes in, URL-safe text out. btoa alone throws on anything non-Latin-1. */

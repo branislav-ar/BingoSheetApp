@@ -1,5 +1,5 @@
 import { useEffect, useRef } from 'react'
-import { ChevronLeft, ChevronRight } from 'lucide-react'
+import { Check, ChevronLeft, ChevronRight } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Textarea } from '@/components/ui/textarea'
 import {
@@ -9,6 +9,7 @@ import {
   SheetHeader,
   SheetTitle,
 } from '@/components/ui/sheet'
+import { useKeyboardInset } from './useKeyboardInset'
 import { maxSquareLength, squareCount, type GridSize } from './types'
 
 interface SquareEditorSheetProps {
@@ -22,7 +23,7 @@ interface SquareEditorSheetProps {
 }
 
 /**
- * Editing a square on a phone. A 42px tile cannot hold a usable caret, so
+ * Editing a square on a phone. A small tile cannot hold a usable caret, so
  * below `md` a tap opens this instead of editing in place.
  *
  * Built on Sheet rather than shadcn's Drawer: Drawer needs the `vaul` package
@@ -42,20 +43,45 @@ export function SquareEditorSheet({
   const text = index === null ? '' : (squares[index] ?? '')
   const limit = maxSquareLength(size)
   const last = squareCount(size) - 1
+  const isLast = index !== null && index >= last
+
+  // How far the keyboard is covering the window. The sheet sits on top of it
+  // rather than behind it; see useKeyboardInset for why `bottom: 0` is not enough.
+  const keyboard = useKeyboardInset(isOpen)
 
   useEffect(() => {
     if (index === null) return
-    // Caret after the existing text, not before it.
+
+    // Focused here and not on a timer: iOS only raises the keyboard for a
+    // focus() that is still part of the tap that asked for it, and a deferred
+    // focus would leave the caret in a field with no keyboard under it.
     const textarea = textareaRef.current
     textarea?.focus()
+    // Caret after the existing text, not before it.
     textarea?.setSelectionRange(textarea.value.length, textarea.value.length)
   }, [index])
+
+  // Once the keyboard has actually opened, make sure the caret is in view. The
+  // lift above handles the sheet; this handles a long card where the field has
+  // been pushed down inside it.
+  useEffect(() => {
+    if (!isOpen || keyboard === 0) return
+    textareaRef.current?.scrollIntoView({ block: 'nearest', behavior: 'smooth' })
+  }, [isOpen, keyboard])
 
   return (
     <Sheet open={isOpen} onOpenChange={(open) => !open && onClose()}>
       <SheetContent
         side="bottom"
-        className="pb-[max(1rem,env(safe-area-inset-bottom))]"
+        // `margin-bottom` rather than a transform: the sheet's open and close
+        // animations are transforms, and a second one here would fight them.
+        // The height cap keeps the whole sheet inside what is left of the screen,
+        // and anything that still does not fit scrolls within it.
+        style={{
+          marginBottom: keyboard,
+          maxHeight: `calc(100dvh - ${keyboard}px - 1rem)`,
+        }}
+        className="overflow-y-auto pb-[max(1rem,env(safe-area-inset-bottom))]"
       >
         <SheetHeader className="pr-12">
           <SheetTitle>Square {(index ?? 0) + 1}</SheetTitle>
@@ -94,14 +120,30 @@ export function SquareEditorSheet({
               <ChevronLeft data-icon="inline-start" />
               Previous
             </Button>
+            {/* The text is already saved on every keystroke, so finishing is
+                just closing — but the last square needs a way out that is not
+                a disabled Next. */}
             <Button
               variant="outline"
               className="h-11 flex-1"
-              disabled={index === null || index >= last}
-              onClick={() => index !== null && onNavigate(index + 1)}
+              disabled={index === null}
+              onClick={() => {
+                if (index === null) return
+                if (isLast) onClose()
+                else onNavigate(index + 1)
+              }}
             >
-              Next
-              <ChevronRight data-icon="inline-end" />
+              {isLast ? (
+                <>
+                  <Check data-icon="inline-start" />
+                  Done
+                </>
+              ) : (
+                <>
+                  Next
+                  <ChevronRight data-icon="inline-end" />
+                </>
+              )}
             </Button>
           </div>
         </div>

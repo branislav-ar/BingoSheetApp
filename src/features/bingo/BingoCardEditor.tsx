@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useState } from 'react'
 import { cn } from 'cn'
 import { Grid3x3 } from 'lucide-react'
 import { BingoGrid } from './BingoGrid'
@@ -125,27 +125,16 @@ export function BingoCardEditor() {
 
   const hasBackdrop = background.image !== null
 
-  // On a phone the square sheet covers the lower half of the screen, and a tall grid
-  // reaches well into it. Bring the square being edited up above the sheet (and, via
-  // the padding below, make sure there is page to scroll it up with).
-  const sheetOpen = !isDesktop && editingIndex !== null
-  useEffect(() => {
-    if (!sheetOpen || editingIndex === null) return
-    document
-      .querySelector(`[data-square-index="${editingIndex}"]`)
-      ?.scrollIntoView({ block: 'start', behavior: 'instant' })
-  }, [sheetOpen, editingIndex])
-
   // Falls back to the clear copy while the dialog plays its closing animation,
   // after `pending` has already gone back to null.
   const prompt = confirmPrompt(pending ?? { kind: 'clear' }, total)
 
   return (
+    // A fixed-height column, not a growing page: the board sizes itself to what
+    // the header and title leave behind, which only works if this box is exactly
+    // as tall as the viewport.
     <div
-      className={cn(
-        'mx-auto flex min-h-dvh w-full max-w-[640px] flex-col gap-5 px-2 pt-[max(0.75rem,env(safe-area-inset-top))] pb-[max(1.5rem,env(safe-area-inset-bottom))] sm:px-4',
-        sheetOpen && 'pb-[60dvh]',
-      )}
+      className="mx-auto flex h-dvh w-full flex-col gap-3 overflow-hidden px-2 pt-[max(0.75rem,env(safe-area-inset-top))] pb-[max(0.75rem,env(safe-area-inset-bottom))] sm:gap-4 sm:px-4"
     >
       <CardBackdrop image={background.image} blur={background.blur} />
 
@@ -159,22 +148,13 @@ export function BingoCardEditor() {
           </h1>
         </div>
         <div className="flex shrink-0 items-center gap-1.5">
-          <SettingsSheet
-            open={settingsOpen}
-            onOpenChange={setSettingsOpen}
-            size={card.size}
-            onSizeChange={handleSizeChange}
-            background={background.image}
-            blur={background.blur}
-            onBlurChange={background.setBlur}
-            onPickBackground={(file) => void handlePickBackground(file)}
-            onRemoveBackground={background.remove}
-          />
           <ShareDialog
             card={card}
             filledCount={filled}
             backgroundImage={background.image}
+            backgroundOriginal={background.original}
             backgroundBlur={background.blur}
+            onToast={showToast}
           />
           <CardMenu
             onExport={() => {
@@ -187,11 +167,23 @@ export function BingoCardEditor() {
             onPickFile={(file) => void handlePickCardFile(file)}
             onClear={() => setPending({ kind: 'clear' })}
           />
+          <SettingsSheet
+            open={settingsOpen}
+            onOpenChange={setSettingsOpen}
+            size={card.size}
+            onSizeChange={handleSizeChange}
+            background={background.image}
+            backgroundName={background.name}
+            blur={background.blur}
+            onBlurChange={background.setBlur}
+            onPickBackground={(file) => void handlePickBackground(file)}
+            onRemoveBackground={background.remove}
+          />
         </div>
       </header>
 
-      <main className="flex flex-col gap-4">
-        <div className={cn('flex flex-col gap-1', hasBackdrop && `${BACKDROP_CHIP} px-3 py-2`)}>
+      <main className="flex min-h-0 flex-1 flex-col gap-3 sm:gap-4">
+        <div className={cn('flex shrink-0 flex-col gap-1', hasBackdrop && `${BACKDROP_CHIP} px-3 py-2`)}>
           <BingoTitle title={card.title} onChange={setTitle} />
           <p className="text-center text-sm text-muted-foreground" role="status">
             {filled === 0
@@ -254,18 +246,18 @@ function confirmPrompt(pending: Pending, total: number) {
 
   if (pending.kind === 'resize') {
     const { size, losing } = pending
-    const squares = losing === 1 ? '1 square' : `${losing} squares`
+    const squares = losing === 1 ? 'square' : 'squares'
 
     return {
       title: `Switch to ${size}×${size}?`,
-      description: `${squares} of text will not fit, and will be removed. This cannot be undone.`,
+      description: `With ${losing} ${squares} of text the content will not fit, and will be removed. This cannot be undone.`,
       cancelLabel: 'Keep this size',
       confirmLabel: `Switch to ${size}×${size}`,
     }
   }
 
   return {
-    title: 'Clear this card?',
+    title: 'Clear this bingo card?',
     description: `The title and all ${total} squares will be emptied. This cannot be undone.`,
     cancelLabel: 'Keep editing',
     confirmLabel: 'Clear card',

@@ -3,7 +3,13 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="color-scheme" content="dark" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+    <!-- interactive-widget=resizes-content: Android Chrome shrinks the layout
+         viewport when the keyboard opens, so a bottom sheet lands above it on its
+         own. iOS ignores the hint, which is what useKeyboardInset is for. -->
+    <meta
+      name="viewport"
+      content="width=device-width, initial-scale=1.0, viewport-fit=cover, interactive-widget=resizes-content"
+    />
     <title>Bingo Card Generator</title>
   </head>
   <body>

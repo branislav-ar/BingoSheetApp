@@ -1,6 +1,11 @@
 /** Kept out of the card entirely: it is a property of this device, not of the card. */
 const IMAGE_KEY = 'bingo:background:v1'
 const BLUR_KEY = 'bingo:background:blur:v1'
+/** Only so the settings panel can name the picture. Absent for an older or imported one. */
+const NAME_KEY = 'bingo:background:name:v1'
+
+/** Long enough for any real filename, short enough that nothing odd gets stored. */
+const MAX_NAME_LENGTH = 120
 
 /** What the picker offers and what we actually accept. Video is not on the list. */
 export const ACCEPTED_IMAGE_TYPES = ['image/png', 'image/jpeg', 'image/webp', 'image/gif']
@@ -27,6 +32,23 @@ export const MAX_DATA_URL_CHARS = 1_400_000
 const EDGE_STEPS = [MAX_IMAGE_EDGE, 1280, 1024, 800, 640, 480]
 const QUALITY_STEPS = [0.8, 0.7, 0.6, 0.5]
 
+/**
+ * The copy that goes to the share store, which has no localStorage quota to respect —
+ * only a free tier to stay inside.
+ *
+ * 2560px rather than the original file: the backdrop is drawn object-cover behind a
+ * scrim, so on the widest phone at 3x device pixels there are under 1300 of them to
+ * fill. Anything past that is bandwidth nobody can see, and bandwidth is the metered
+ * thing (10GB a month, after which Blob stops for 30 days).
+ */
+export const SHARE_IMAGE_EDGE = 2560
+
+/** Hard ceiling on what we will upload. Pinned to the same number in api/blob-upload.ts. */
+export const MAX_SHARE_IMAGE_BYTES = 2 * 1024 * 1024
+
+const SHARE_EDGE_STEPS = [SHARE_IMAGE_EDGE, 2048, 1600, 1280]
+const SHARE_QUALITY_STEPS = [0.85, 0.75, 0.65]
+
 /** Refuse to even decode pictures with more pixels than this (decompression bombs). */
 const MAX_SOURCE_PIXELS = 80_000_000
 
@@ -34,6 +56,10 @@ export type BackgroundFailure = 'type' | 'tooLarge' | 'decode' | 'quota'
 
 export type PrepareResult =
   | { ok: true; dataUrl: string }
+  | { ok: false; failure: BackgroundFailure }
+
+export type PrepareShareResult =
+  | { ok: true; blob: Blob }
   | { ok: false; failure: BackgroundFailure }
 
 /** The only shape of image an imported file may carry: an inline base64 data URL. */
@@ -94,6 +120,81 @@ export async function prepareImportedBackground(image: unknown): Promise<Prepare
   }
 
   return encodeWithinBudget(blob)
+}
+
+/**
+ * Re-encode a picture for the share store at a size worth sending.
+ *
+ * `source` is the original file when this device still has it, and the stored
+ * background otherwise — after a reload the 1600px copy in localStorage is the best
+ * thing left, and it is still more than a phone screen can show.
+ *
+ * A WebP or JPEG that is already small enough is passed through untouched, so the
+ * common case loses nothing to a second round of lossy encoding.
+ */
+export async function prepareShareImage(source: File | string): Promise<PrepareShareResult> {
+  let blob: Blob
+
+  if (typeof source === 'string') {
+    if (!isBackgroundDataUrl(source)) return { ok: false, failure: 'type' }
+    try {
+      // A data: URL never touches the network.
+      blob = await (await fetch(source)).blob()
+    } catch {
+      return { ok: false, failure: 'decode' }
+    }
+  } else {
+    if (!ACCEPTED_IMAGE_TYPES.includes(source.type)) return { ok: false, failure: 'type' }
+    blob = source
+  }
+
+  if (blob.size > MAX_UPLOAD_BYTES) return { ok: false, failure: 'tooLarge' }
+
+  const image = await openImage(blob)
+  if (image === HUGE) return { ok: false, failure: 'tooLarge' }
+  if (!image) return { ok: false, failure: 'decode' }
+
+  try {
+    const fitsAsIs =
+      blob.size <= MAX_SHARE_IMAGE_BYTES &&
+      (blob.type === 'image/webp' || blob.type === 'image/jpeg') &&
+      Math.max(image.width, image.height) <= SHARE_IMAGE_EDGE
+    if (fitsAsIs) return { ok: true, blob }
+
+    const fill = backdropFill()
+    const longest = Math.max(image.width, image.height)
+    let sawSmallEnough = false
+
+    for (const edge of SHARE_EDGE_STEPS) {
+      // Never upscale, and skip steps that would repeat the previous size.
+      const scale = Math.min(1, edge / longest)
+      if (scale === 1 && sawSmallEnough) continue
+      if (scale === 1) sawSmallEnough = true
+
+      const canvas = document.createElement('canvas')
+      canvas.width = Math.max(1, Math.round(image.width * scale))
+      canvas.height = Math.max(1, Math.round(image.height * scale))
+
+      const context = canvas.getContext('2d')
+      if (!context) return { ok: false, failure: 'decode' }
+
+      context.fillStyle = fill
+      context.fillRect(0, 0, canvas.width, canvas.height)
+      image.draw(context, canvas.width, canvas.height)
+
+      for (const quality of SHARE_QUALITY_STEPS) {
+        const encoded = await encodeCanvasBlob(canvas, quality)
+        if (!encoded) return { ok: false, failure: 'decode' }
+        if (encoded.size <= MAX_SHARE_IMAGE_BYTES) return { ok: true, blob: encoded }
+        // A PNG ignores quality, so lower numbers cannot help: go smaller instead.
+        if (encoded.type === 'image/png') break
+      }
+    }
+
+    return { ok: false, failure: 'tooLarge' }
+  } finally {
+    image.close()
+  }
 }
 
 /** True for a string that is nothing but a size-capped base64 data URL of an accepted image type. */
@@ -206,6 +307,22 @@ function encodeCanvas(canvas: HTMLCanvasElement, quality: number): string | null
   return /^data:image\/(?:jpeg|png);/.test(url) ? url : null
 }
 
+/** The same WebP-or-JPEG dance as encodeCanvas, straight to bytes for the uploader. */
+async function encodeCanvasBlob(canvas: HTMLCanvasElement, quality: number): Promise<Blob | null> {
+  if (canEncodeWebp) {
+    const webp = await canvasToBlob(canvas, 'image/webp', quality)
+    if (webp?.type === 'image/webp') return webp
+    canEncodeWebp = false
+  }
+
+  const jpeg = await canvasToBlob(canvas, 'image/jpeg', quality)
+  return jpeg && /^image\/(?:jpeg|png)$/.test(jpeg.type) ? jpeg : null
+}
+
+function canvasToBlob(canvas: HTMLCanvasElement, type: string, quality: number): Promise<Blob | null> {
+  return new Promise((resolve) => canvas.toBlob(resolve, type, quality))
+}
+
 async function encodeWithinBudget(blob: Blob): Promise<PrepareResult> {
   const source = await openImage(blob)
   if (source === HUGE) return { ok: false, failure: 'tooLarge' }
@@ -274,8 +391,28 @@ export function saveBackground(dataUrl: string): boolean {
 export function clearBackground(): void {
   try {
     localStorage.removeItem(IMAGE_KEY)
+    localStorage.removeItem(NAME_KEY)
   } catch {
     // Nothing to do: the in-memory state is already cleared.
+  }
+}
+
+export function loadBackgroundName(): string | null {
+  try {
+    const name = localStorage.getItem(NAME_KEY)
+    return name !== null && name.length > 0 ? name : null
+  } catch {
+    return null
+  }
+}
+
+/** Null for a picture with no filename to show, such as one out of an imported card. */
+export function saveBackgroundName(name: string | null): void {
+  try {
+    if (name === null) localStorage.removeItem(NAME_KEY)
+    else localStorage.setItem(NAME_KEY, name.slice(0, MAX_NAME_LENGTH))
+  } catch {
+    // A missing name only costs a generic label.
   }
 }
 

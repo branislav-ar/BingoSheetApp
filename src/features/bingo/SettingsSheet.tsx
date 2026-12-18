@@ -1,6 +1,6 @@
-import { useRef, type ReactNode } from 'react'
+import { type ReactNode } from 'react'
 import { cn } from 'cn'
-import { ImagePlus, Settings, Trash } from 'lucide-react'
+import { Settings } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Checkbox } from '@/components/ui/checkbox'
 import { Label } from '@/components/ui/label'
@@ -8,13 +8,12 @@ import { Separator } from '@/components/ui/separator'
 import {
   Sheet,
   SheetContent,
-  SheetDescription,
   SheetHeader,
   SheetTitle,
   SheetTrigger,
 } from '@/components/ui/sheet'
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group'
-import { BACKGROUND_ACCEPT } from './background'
+import { BackgroundPicker } from './BackgroundPicker'
 import { TOUCH_TARGET } from './touch'
 import { useIsDesktop } from './useMediaQuery'
 import { GRID_SIZES, isGridSize, type GridSize } from './types'
@@ -26,6 +25,8 @@ interface SettingsSheetProps {
   /** May be called with text already in the card; the caller confirms any loss. */
   onSizeChange: (size: GridSize) => void
   background: string | null
+  /** The file the background came from, when this device still knows. */
+  backgroundName: string | null
   blur: boolean
   onBlurChange: (blur: boolean) => void
   onPickBackground: (file: File) => void
@@ -43,13 +44,13 @@ export function SettingsSheet({
   size,
   onSizeChange,
   background,
+  backgroundName,
   blur,
   onBlurChange,
   onPickBackground,
   onRemoveBackground,
 }: SettingsSheetProps) {
   const isDesktop = useIsDesktop()
-  const fileRef = useRef<HTMLInputElement>(null)
 
   return (
     <Sheet open={open} onOpenChange={onOpenChange}>
@@ -64,12 +65,17 @@ export function SettingsSheet({
         className="max-h-[85dvh] overflow-y-auto pb-[max(1rem,env(safe-area-inset-bottom))]"
       >
         <SheetHeader className="pr-12">
-          <SheetTitle>Settings</SheetTitle>
-          <SheetDescription>Grid size is part of your card. Your background image stays on this device.</SheetDescription>
+          <SheetTitle className="text-xl">Settings</SheetTitle>
         </SheetHeader>
 
         <div className="flex flex-col gap-6 px-4 pb-4">
+          <Separator />
+
           <Section title="Grid size">
+            <p className="text-sm text-muted-foreground">
+              Your text comes with you. If a smaller grid cannot hold all of it, you will be asked first.
+            </p>
+
             <ToggleGroup
               type="single"
               value={String(size)}
@@ -93,44 +99,21 @@ export function SettingsSheet({
                 </ToggleGroupItem>
               ))}
             </ToggleGroup>
-
-            <p className="text-sm text-muted-foreground">
-              Your text comes with you. If a smaller grid cannot hold all of it, you will be asked first.
-            </p>
           </Section>
 
           <Separator />
 
           <Section title="Background image">
-            {background ? (
-              <div className="flex items-center gap-3">
-                <img
-                  src={background}
-                  alt="Current background"
-                  className="size-16 shrink-0 rounded-md border border-border object-cover"
-                />
-                <div className="flex flex-wrap gap-2">
-                  <Button variant="outline" size="sm" className="h-11" onClick={() => fileRef.current?.click()}>
-                    Change
-                  </Button>
-                  <Button variant="outline" size="sm" className="h-11" onClick={onRemoveBackground}>
-                    <Trash data-icon="inline-start" />
-                    Remove
-                  </Button>
-                </div>
-              </div>
-            ) : (
-              <Button variant="outline" className="h-11 justify-start" onClick={() => fileRef.current?.click()}>
-                <ImagePlus data-icon="inline-start" />
-                Choose an image
-              </Button>
-            )}
-
-            <p className="text-sm text-muted-foreground">PNG, JPEG, WebP or GIF, up to 10MB.</p>
             <p className="text-sm text-muted-foreground">
-              A share link carries only a soft wash of its colours, so friends see a hint of it.
-              Export to file keeps the full image.
+              Supports PNG, JPEG, WebP or GIF formats, up to 10MB.
             </p>
+
+            <BackgroundPicker
+              image={background}
+              name={backgroundName}
+              onPick={onPickBackground}
+              onRemove={onRemoveBackground}
+            />
 
             {/* The whole row is the label, so the tap target is the row (44px), not the 20px box. */}
             <Label
@@ -149,19 +132,6 @@ export function SettingsSheet({
               />
               Blur background
             </Label>
-
-            <input
-              ref={fileRef}
-              type="file"
-              accept={BACKGROUND_ACCEPT}
-              className="hidden"
-              onChange={(event) => {
-                const file = event.target.files?.[0]
-                // Cleared either way, so re-picking the same file fires again.
-                event.target.value = ''
-                if (file) onPickBackground(file)
-              }}
-            />
           </Section>
         </div>
       </SheetContent>

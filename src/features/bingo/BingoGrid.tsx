@@ -1,6 +1,6 @@
 import { cn } from 'cn'
 import { BingoSquare } from './BingoSquare'
-import { tileScale } from './tile'
+import { BOARD, BOARD_STAGE, boardTracks } from './tile'
 import type { GridSize } from './types'
 
 interface BingoGridProps {
@@ -12,7 +12,11 @@ interface BingoGridProps {
   onRequestEdit: (index: number) => void
 }
 
-/** The N x N grid. Tiles are portrait at a minimum and grow to hold their text. */
+/**
+ * The N x N board: the largest square that fits what is left of the viewport,
+ * centred, with square cells. The stage around it is what the CSS measures
+ * against, so it has to stay the grid's only parent.
+ */
 export function BingoGrid({
   squares,
   size,
@@ -22,19 +26,21 @@ export function BingoGrid({
   onRequestEdit,
 }: BingoGridProps) {
   return (
-    <div role="group" aria-label="Bingo squares" className={cn('grid', tileScale(size).grid)}>
-      {squares.map((text, index) => (
-        <BingoSquare
-          key={index}
-          index={index}
-          text={text}
-          size={size}
-          inlineEdit={inlineEdit}
-          hasBackground={hasBackground}
-          onChange={(next) => onSquareChange(index, next)}
-          onRequestEdit={() => onRequestEdit(index)}
-        />
-      ))}
+    <div className={BOARD_STAGE}>
+      <div role="group" aria-label="Bingo squares" className={cn(BOARD, boardTracks(size))}>
+        {squares.map((text, index) => (
+          <BingoSquare
+            key={index}
+            index={index}
+            text={text}
+            size={size}
+            inlineEdit={inlineEdit}
+            hasBackground={hasBackground}
+            onChange={(next) => onSquareChange(index, next)}
+            onRequestEdit={() => onRequestEdit(index)}
+          />
+        ))}
+      </div>
     </div>
   )
 }
