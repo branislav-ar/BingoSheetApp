@@ -116,8 +116,12 @@ export function BingoCardEditor() {
   function confirmPending() {
     if (!pending) return
 
-    if (pending.kind === 'clear') resetCard()
-    else if (pending.kind === 'import') void applyImport(pending.file)
+    // "Clear bingo card" empties the card as a whole, background included:
+    // leaving someone else's photo behind a blank grid is not a cleared card.
+    if (pending.kind === 'clear') {
+      resetCard()
+      background.remove()
+    } else if (pending.kind === 'import') void applyImport(pending.file)
     else setSize(pending.size)
 
     setPending(null)
@@ -259,7 +263,10 @@ function confirmPrompt(pending: Pending, total: number) {
 
   return {
     title: 'Clear this bingo card?',
-    description: `The title and all ${total} squares will be emptied. This cannot be undone.`,
+    // "any background image" rather than a branch on whether one is set: the
+    // sentence stays true either way, and it cannot change under the user while
+    // the dialog is fading out, which a branch on live state would do.
+    description: `The title, all ${total} squares and any background image will be removed. This cannot be undone.`,
     cancelLabel: 'Keep editing',
     confirmLabel: 'Clear card',
   }
