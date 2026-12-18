@@ -35,7 +35,14 @@ export function ConfirmDialog({
 }: ConfirmDialogProps) {
   return (
     <AlertDialog open={open} onOpenChange={onOpenChange}>
-      <AlertDialogContent>
+      {/*
+        Radix makes an alert dialog ignore the overlay, on the grounds that a
+        destructive choice should be deliberate. Here it only ever stands between
+        the user and a cancel, so swallowing the tap just feels broken. Clicking
+        outside dismisses it — and dismissing is always the safe answer, never the
+        destructive one, because only the action button calls onConfirm.
+      */}
+      <AlertDialogContent overlayProps={{ onClick: () => onOpenChange(false) }}>
         <AlertDialogHeader>
           <AlertDialogTitle>{title}</AlertDialogTitle>
           <AlertDialogDescription>{description}</AlertDialogDescription>

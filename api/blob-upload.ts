@@ -1,3 +1,4 @@
+import type { IncomingMessage, ServerResponse } from 'node:http'
 import { handleUpload, type HandleUploadBody } from '@vercel/blob/client'
 
 /**
@@ -8,6 +9,13 @@ import { handleUpload, type HandleUploadBody } from '@vercel/blob/client'
  * finds this route can mint a token. What we can do is cap the damage, because the
  * Hobby plan does not bill for overage — it cuts Blob off for 30 days. So the token
  * is good for one small image, at a path we chose, that cannot overwrite anything.
+ *
+ * Written against Node's own `IncomingMessage`/`ServerResponse`, which is the calling
+ * convention Vercel uses for a plain `api/*.ts` file outside a framework. It used to
+ * take a web `Request` and return a `Response`; that shape type-checks and reads
+ * nicely, but the runtime passes (req, res) and ignores the return value, so every
+ * call hung until the platform timed it out — no status, no body, and a share dialog
+ * left waiting on an upload that could never finish.
  */
 
 /** Only what a canvas here actually produces. No GIF: we flatten those on the way in. */
@@ -26,16 +34,55 @@ const UPLOAD_PATH = /^bg\/[A-Za-z0-9_-]{22}$/
 /** A year. The id is random and the bytes behind it never change, so this is safe. */
 const CACHE_SECONDS = 60 * 60 * 24 * 365
 
-export default async function handler(request: Request): Promise<Response> {
+/** Refuse a body big enough to be an attack before spending memory on it. */
+const MAX_BODY_BYTES = 64 * 1024
+
+function send(response: ServerResponse, status: number, body: unknown): void {
+  response.statusCode = status
+  response.setHeader('content-type', 'application/json; charset=utf-8')
+  response.end(JSON.stringify(body))
+}
+
+/**
+ * The parsed body.
+ *
+ * Vercel's Node runtime usually parses JSON onto `req.body` itself, but that is not
+ * promised, and once the stream has been read it cannot be read again. So: use what
+ * is already there, and only fall back to draining the stream.
+ */
+async function readBody(request: IncomingMessage): Promise<unknown> {
+  const parsed = (request as IncomingMessage & { body?: unknown }).body
+  if (parsed !== undefined && parsed !== null && parsed !== '') {
+    return typeof parsed === 'string' ? JSON.parse(parsed) : parsed
+  }
+
+  let size = 0
+  const chunks: Buffer[] = []
+  for await (const chunk of request) {
+    const buffer = chunk as Buffer
+    size += buffer.length
+    if (size > MAX_BODY_BYTES) throw new Error('Body too large.')
+    chunks.push(buffer)
+  }
+
+  return JSON.parse(Buffer.concat(chunks).toString('utf8'))
+}
+
+export default async function handler(
+  request: IncomingMessage,
+  response: ServerResponse,
+): Promise<void> {
   if (request.method !== 'POST') {
-    return Response.json({ error: 'Method not allowed.' }, { status: 405 })
+    send(response, 405, { error: 'Method not allowed.' })
+    return
   }
 
   let body: HandleUploadBody
   try {
-    body = (await request.json()) as HandleUploadBody
+    body = (await readBody(request)) as HandleUploadBody
   } catch {
-    return Response.json({ error: 'Expected a JSON body.' }, { status: 400 })
+    send(response, 400, { error: 'Expected a JSON body.' })
+    return
   }
 
   try {
@@ -59,8 +106,8 @@ export default async function handler(request: Request): Promise<Response> {
       },
     })
 
-    return Response.json(result)
+    send(response, 200, result)
   } catch (error) {
-    return Response.json({ error: (error as Error).message }, { status: 400 })
+    send(response, 400, { error: (error as Error).message })
   }
 }

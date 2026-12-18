@@ -23,6 +23,15 @@ const PATH_PREFIX = 'bg/'
 
 const UPLOAD_ROUTE = '/api/blob-upload'
 
+/**
+ * How long an upload may take before the link stops waiting on it.
+ *
+ * Nothing here is allowed to hang: an upload that never settles would otherwise leave
+ * the share dialog with no link at all, which is far worse than a link carrying only
+ * the wash.
+ */
+const UPLOAD_TIMEOUT_MS = 20_000
+
 /** Remembers which picture on this device is already in the store, so one upload serves every share. */
 const CACHE_KEY = 'bingo:background:shared:v1'
 
@@ -67,6 +76,8 @@ export async function uploadShareImage(blob: Blob): Promise<string> {
   if (BASE_URL === null) throw new ShareImageError('This site has no picture store set up.')
 
   const id = randomId()
+  const timeout = new AbortController()
+  const timer = setTimeout(() => timeout.abort(), UPLOAD_TIMEOUT_MS)
 
   try {
     const { upload } = await import('@vercel/blob/client')
@@ -74,10 +85,16 @@ export async function uploadShareImage(blob: Blob): Promise<string> {
       access: 'public',
       contentType: blob.type,
       handleUploadUrl: UPLOAD_ROUTE,
+      abortSignal: timeout.signal,
     })
-  } catch {
-    // Offline, blocked, or the free tier is spent. The caller falls back to the wash.
+  } catch (error) {
+    // Offline, blocked, too slow, or the free tier is spent. The caller falls back to
+    // the wash. Said out loud, because a silent failure here is indistinguishable from
+    // a store that was never configured, and the two need very different fixes.
+    console.warn('[bingo] the background picture could not be uploaded.', error)
     throw new ShareImageError('The picture could not be uploaded.')
+  } finally {
+    clearTimeout(timer)
   }
 
   return id

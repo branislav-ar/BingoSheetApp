@@ -45,13 +45,19 @@ function AlertDialogOverlay({
 function AlertDialogContent({
   className,
   size = "default",
+  overlayProps,
   ...props
 }: React.ComponentProps<typeof AlertDialogPrimitive.Content> & {
   size?: "default" | "sm"
+  /**
+   * Props for the backdrop. Radix strips `onInteractOutside` from an alert
+   * dialog's content, so this is the way to let a click outside dismiss one.
+   */
+  overlayProps?: React.ComponentProps<typeof AlertDialogOverlay>
 }) {
   return (
     <AlertDialogPortal>
-      <AlertDialogOverlay />
+      <AlertDialogOverlay {...overlayProps} />
       <AlertDialogPrimitive.Content
         data-slot="alert-dialog-content"
         data-size={size}
