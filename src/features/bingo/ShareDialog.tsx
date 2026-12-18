@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { Check, Copy, ExternalLink, Share2 } from 'lucide-react'
+import { Check, Copy, ExternalLink, Link2, Loader2, Share2 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import {
   Dialog,
@@ -14,6 +14,7 @@ import { Input } from '@/components/ui/input'
 import { TOUCH_TARGET } from './touch'
 import { ambientFromDataUrl } from './ambient'
 import { buildShareUrl } from './share'
+import { ShortenError, shortenUrl } from './shorten'
 import type { BingoCard } from './types'
 
 /** How long the button stays on "Copied" before going back. */
@@ -78,10 +79,32 @@ export function ShareDialog({ card, filledCount, backgroundImage, backgroundBlur
   // Shown only if it was built from exactly what is being asked for now. A link left
   // over from an earlier card or background must never reach the input or the clipboard,
   // even for the few frames before the new one is ready.
-  const url =
+  const fullUrl =
     open && ambientReady && built && built.card === card && built.ambient === wantedAmbient
       ? built.url
       : ''
+
+  // The optional is.gd link. Tied to the exact full link it was made from, so it can
+  // never outlive an edit to the card.
+  const [short, setShort] = useState<{ from: string; url: string } | null>(null)
+  const [shortening, setShortening] = useState(false)
+  const [shortenFailed, setShortenFailed] = useState<string | null>(null)
+  const url = short !== null && short.from === fullUrl ? short.url : fullUrl
+  const isShort = url !== fullUrl
+
+  async function makeShort() {
+    const from = fullUrl
+    if (!from) return
+    setShortening(true)
+    setShortenFailed(null)
+    try {
+      setShort({ from, url: await shortenUrl(from) })
+    } catch (error) {
+      setShortenFailed(error instanceof ShortenError ? error.message : 'Could not make a short link.')
+    } finally {
+      setShortening(false)
+    }
+  }
   const canShareNatively = typeof navigator !== 'undefined' && typeof navigator.share === 'function'
 
   useEffect(() => {
@@ -125,6 +148,8 @@ export function ShareDialog({ card, filledCount, backgroundImage, backgroundBlur
         if (!next) {
           setCopied(false)
           setCopyFailed(false)
+          setShort(null)
+          setShortenFailed(null)
         }
       }}
     >
@@ -162,8 +187,32 @@ export function ShareDialog({ card, filledCount, backgroundImage, backgroundBlur
         {url ? (
           <p className="text-sm text-muted-foreground" aria-live="polite">
             {url.length.toLocaleString()} characters
-            {wantedAmbient ? ' · carries a soft version of your background' : ''}
+            {!isShort && wantedAmbient ? ' · carries a soft version of your background' : ''}
           </p>
+        ) : null}
+
+        {url ? (
+          <div className="flex flex-col gap-2">
+            <Button
+              variant="outline"
+              className="h-11"
+              disabled={shortening}
+              onClick={() => (isShort ? setShort(null) : void makeShort())}
+            >
+              {shortening ? <Loader2 className="animate-spin" data-icon="inline-start" /> : <Link2 data-icon="inline-start" />}
+              {shortening ? 'Shortening…' : isShort ? 'Back to the full link' : 'Make a short link'}
+            </Button>
+            <p className="text-sm text-muted-foreground">
+              {isShort
+                ? 'This short link goes through is.gd, which can read the card. It stops working if that service goes away.'
+                : 'Optional: sends the link to is.gd, a free shortening service, which can then read the card.'}
+            </p>
+            {shortenFailed ? (
+              <p className="text-sm text-destructive" role="status">
+                {shortenFailed} The full link above still works.
+              </p>
+            ) : null}
+          </div>
         ) : null}
 
         {copyFailed ? (

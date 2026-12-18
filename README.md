@@ -31,6 +31,15 @@ A card can also be saved to disk (`Export to file`) and read back (`Import from 
 JSON; the file carries the full background image and the blur setting too, and importing restores
 them on that device.
 
+### Short links (optional, third party)
+
+A typical link is 100–300 characters and cannot honestly go much lower: it carries the whole card,
+and that is about as small as text compresses. The share dialog therefore has a **Make a short
+link** button that sends the link to [is.gd](https://is.gd) and shows the ~20 character result
+(`shorten.ts`). It is the only network call the app makes, runs only when pressed, and the service
+can read the card. The short link stops working if is.gd does. is.gd refuses `localhost`, so the
+button only works from the deployed site.
+
 ### The background and where it travels
 
 The full image lives in `localStorage` on the device that chose it (re-encoded to fit a byte budget,
