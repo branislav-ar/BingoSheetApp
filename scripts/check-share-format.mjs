@@ -1,7 +1,7 @@
 // Guards the share-link format. Run with:  npm run check:format
 //
 // The compact link coder is a permanent file format: its model is trained on
-// src/features/bingo/sharePrior.ts before every encode and decode, so changing a single
+// src/features/share/sharePrior.ts before every encode and decode, so changing a single
 // character of the prior - or any constant in shareCodec.ts - silently breaks every link
 // already sent. This fails loudly instead:
 //   1. the prior's bytes still hash to the pinned value,
@@ -10,10 +10,10 @@
 // Needs Node 22.18+ (runs the TypeScript directly; the coder uses erasable syntax only).
 import { createHash } from 'node:crypto'
 import { readFileSync } from 'node:fs'
-import { decodePayload, encodePayload } from '../src/features/bingo/shareCodec.ts'
-import { PRIOR } from '../src/features/bingo/sharePrior.ts'
+import { decodePayload, encodePayload } from '../src/features/share/shareCodec.ts'
+import { PRIOR } from '../src/features/share/sharePrior.ts'
 
-const golden = JSON.parse(readFileSync(new URL('../src/features/bingo/shareFormat.golden.json', import.meta.url), 'utf8'))
+const golden = JSON.parse(readFileSync(new URL('../src/features/share/shareFormat.golden.json', import.meta.url), 'utf8'))
 let failures = 0
 const fail = (message) => {
   failures++

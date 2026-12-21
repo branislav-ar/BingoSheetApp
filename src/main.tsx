@@ -4,7 +4,7 @@ import { createRoot } from 'react-dom/client'
 // works offline. Imported before index.css, which names it in --font-sans.
 import '@fontsource-variable/figtree'
 import './index.css'
-import App from './App.tsx'
+import App from './app/App.tsx'
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>

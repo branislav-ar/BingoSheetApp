@@ -45,7 +45,7 @@ button only works from the deployed site.
 The full image lives in `localStorage` on the device that chose it (re-encoded to fit a byte budget,
 WebP where the browser can encode it, JPEG where it cannot — Safari — never a multi-megabyte PNG).
 A photo cannot ride in a URL, so a share link carries only a ~40 character **ambient wash**
-(`ambient.ts`): a handful of low-frequency colour coefficients, painted behind the tiles as a soft
+(`features/share/ambient/`): a handful of low-frequency colour coefficients, painted behind the tiles as a soft
 colour field. A viewer's own background always wins over the wash in a link. The exported file is
 the way to move the real picture between devices.
 
@@ -64,23 +64,49 @@ toasts, `vaul` for Drawer — the toast is hand-rolled and the mobile panels use
 
 ## Layout
 
+Code is grouped by what it is *about*. The dependency runs `lib <- core <- features <- app`,
+and `npm run lint` enforces it — a slice is reached through its `index.ts`, never by a path
+into its insides.
+
 ```
-src/features/bingo/
-  types.ts          BingoCard, GridSize, per-size character caps
-  card.ts           createEmptyCard, normalizeCard, resizeCard  — pure, total, never throws
-  storage.ts        the editable card; reads v2, falls back to v1
-  marks.ts          one mark store per shared card
-  share.ts          the link: version dispatch, old '1' links, the ambient tail, the fingerprint
-  shareCodec.ts     the compact link coder (context mixing + arithmetic coding), payloads 2/3/4
-  sharePrior.ts     FROZEN text the coder is trained on before every encode/decode — part of the format
-  ambient.ts        the ~40 character background wash that rides in a link
-  lines.ts          rows, columns and both diagonals for any N
-  background.ts     validate, downscale and store the device's background image
-  cardFile.ts       export to and import from a .bingo.json file
-  tile.ts           per-size grid, padding and font bounds — literal classes only, no clamping
-  use*.ts           one hook each: card, marks, background, hash route, media query, toast
-  *.tsx             BingoCardEditor / SharedCardView and their small parts
+src/
+  main.tsx          entry; index.css holds the theme tokens and the base layer
+  app/              App.tsx and the hash route — the only place that picks a screen
+
+  core/             the card as data. No React, no knowledge of any feature.
+    types.ts        BingoCard, GridSize, per-size character caps
+    card.ts         createEmptyCard, normalizeCard, resizeCard — pure, total, never throws
+    storage.ts      the editable card; reads v2, falls back to v1
+    lines.ts        rows, columns and both diagonals for any N
+    cardFile.ts     export to and import from a .bingo.json file
+
+  features/
+    board/          the grid both screens share
+      tile.ts       the class-name literals; board.css beside it holds the geometry
+      BingoSquare / SharedSquare — deliberate twins, so editor and play cannot drift
+      useFitText.ts measures with a Range, not scrollWidth
+    editor/         BingoCardEditor, the settings and square sheets, useBingoCard
+    play/           SharedCardView, useCardMarks, marks.ts (one store per shared card)
+    share/          turning a card into a link and back
+      share.ts      version dispatch, old '1' links, the ambient tail, the fingerprint
+      shareCodec.ts the compact link coder (context mixing + arithmetic coding), payloads 2/3/4
+      sharePrior.ts FROZEN text the coder trains on before every encode/decode — part of the format
+      ambient/      the ~40 character background wash that rides in a link:
+                    format.ts (frozen wire format) / encode / decode / render (DOM only)
+      shorten.ts, shareImage.ts, ShareDialog.tsx and their hooks
+    background/     the picture on this device — never in the card, never in a link
+      limits.ts     what we accept and the budgets to encode into
+      canvas.ts     decode, downscale, re-encode; all the browser quirks live here
+      prepare.ts    the three ways a picture gets in
+      storage.ts    the device's copy, its name and the blur flag
+
+  components/       ui/ is shadcn's; Logo, Toast and ConfirmDialog are ours
+  hooks/            useToast, useMediaQuery, useKeyboardInset — no domain knowledge
+  lib/              utils (cn), styles (shared class strings), imageDataUrl (validation)
 ```
+
+A component's companions sit beside it — `ShareDialog.tsx` next to `useShortLink.ts` — unless
+they know nothing of the slice, in which case they go up to `hooks/` or `lib/`.
 
 ### The link format, and why it is frozen
 

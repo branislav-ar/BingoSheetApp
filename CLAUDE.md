@@ -51,7 +51,9 @@ Step list 0-6 is done. Remaining work is testing on real phones and Safari, and 
 ## The board
 - The board is the largest square that fits the viewport below the header and title, and
   every cell is square. It is pure CSS: `.bingo-stage` is a size container with a definite
-  height, and the board is `width: 100cqmin; aspect-ratio: 1` (`.bingo-*` in index.css).
+  height, and the board is `width: 100cqmin; aspect-ratio: 1` (`.bingo-*` in
+  `src/features/board/board.css`, imported from `index.css`; the class-name literals are
+  in `tile.ts` beside it).
   Both pages must stay `h-dvh` flex columns or the stage has no height to measure.
 - The board is top-aligned and centred across, never centred vertically.
 - Padding, corner, badge and type are all `cqi` of the cell, so there are no per-size
@@ -73,7 +75,22 @@ Step list 0-6 is done. Remaining work is testing on real phones and Safari, and 
 ## Conventions
 - Dark theme only. Use shadcn theme tokens, never hard-coded colors.
 - Use shadcn components (`npx shadcn@latest add <name>`) before writing custom UI.
-- Bingo code lives in `src/features/bingo/`. Keep components small.
+- **Where code goes.** The dependency runs `lib <- core <- features <- app`, and
+  `npm run lint` enforces it (`no-restricted-imports` in `eslint.config.js`).
+  - `src/core/` — the card as data: `types`, `card`, `lines`, `storage`, `cardFile`.
+    No React, and no knowledge of any feature.
+  - `src/features/<slice>/` — `board` (the grid and tiles, shared by both screens),
+    `editor`, `play`, `share`, `background`. Slices talk to each other **only**
+    through their `index.ts`; inside a slice, imports are relative.
+  - `src/components/` (`ui/` is shadcn's, left alone), `src/hooks/`, `src/lib/` —
+    things with no domain knowledge, reusable by any slice.
+  - `src/app/` — `App.tsx` and the hash route. `main.tsx` and `index.css` stay at
+    the root of `src/` because `index.html` points at them.
+- A component's companions live beside it (`ShareDialog.tsx` next to `useShortLink.ts`),
+  unless they know nothing of the slice — a generic hook like `useKeyboardInset` goes to
+  `src/hooks/` even when only one component calls it. Keep components small.
+- `shareCodec.ts` imports `../../core/types.ts` relatively, on purpose: `check:format`
+  loads it under plain Node, which cannot resolve `@/`. It is the one lint exception.
 - Card data must stay plain, serializable JSON. Version the stored data and migrate old
   versions; never silently drop a user's saved text.
 - Old share links must keep working. The share format is frozen: payload versions are only

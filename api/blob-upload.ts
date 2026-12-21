@@ -21,7 +21,7 @@ import { handleUpload, type HandleUploadBody } from '@vercel/blob/client'
 /** Only what a canvas here actually produces. No GIF: we flatten those on the way in. */
 const ALLOWED_CONTENT_TYPES = ['image/webp', 'image/jpeg', 'image/png']
 
-/** Matches MAX_SHARE_IMAGE_BYTES in src/features/bingo/background.ts. */
+/** Matches MAX_SHARE_IMAGE_BYTES in src/features/background/background.ts. */
 const MAX_UPLOAD_BYTES = 2 * 1024 * 1024
 
 /**
